@@ -1,7 +1,7 @@
 {
-  "name": "dsh-plugin-doctor",
+  "name": "dsh-plugin-healthcheck",
   "version": "0.1.0",
-  "description": "Diagnose the plugins installed in a DSH profile: which ones will break on the next DSH version (engines.dsh), which cannot install at all (dsh.bundle.patch, patch file, entry file), which fall behind their npm release, and which ship a TypeScript entry that Node refuses to strip. Offline by default; one command, no registry needed.",
+  "description": "Health-check the plugins installed in a DSH profile: which declare an engines.dsh range that excludes the running DSH, which cannot install (missing dsh.bundle.patch, patch file or entry), which ship a TypeScript entry that rc.8+ refuses to strip, and which have a bin key that breaks `npx <package>`. A DSH plugin itself — installs with dsh plugin add and adds an agent tool — not a standalone CLI. Offline.",
   "type": "module",
   "main": "./src/index.js",
   "exports": {
@@ -11,8 +11,8 @@
     "./icon": "./icon.svg"
   },
   "bin": {
-    "plugin-doctor": "./bin/cli.js",
-    "dsh-plugin-doctor": "./bin/cli.js"
+    "plugin-healthcheck": "./bin/cli.js",
+    "dsh-plugin-healthcheck": "./bin/cli.js"
   },
   "dsh": {
     "bundle": {
@@ -36,7 +36,7 @@
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
-    "doctor",
+    "healthcheck",
     "profile",
     "compat",
     "engines",
@@ -53,5 +53,5 @@
   "dependencies": {
     "semver": "^7.7.1"
   },
-  "homepage": "https://zjukop3.github.io/dsh-vertical-kit/plugin-doctor/"
+  "homepage": "https://zjukop3.github.io/dsh-vertical-kit/plugin-healthcheck/"
 }

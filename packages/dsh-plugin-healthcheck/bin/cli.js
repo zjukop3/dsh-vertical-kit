@@ -14,7 +14,7 @@ const dshVersion = flag('--dsh') || process.env.DSH_VERSION || null
 const target = dshVersion || '0.0.0-unknown'
 
 if (argv.includes('--help') || argv.includes('-h')) {
-  process.stdout.write('usage: plugin-doctor [--profile <name>|--all] [--dsh <version>] [--json]\n')
+  process.stdout.write('usage: plugin-healthcheck [--profile <name>|--all] [--dsh <version>] [--json]\n')
   process.exit(0)
 }
 

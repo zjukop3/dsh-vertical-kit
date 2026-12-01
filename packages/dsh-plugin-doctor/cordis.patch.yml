@@ -1,4 +1,0 @@
-# One package adds an agent tool (plugin_doctor) next to the Host API — no HTTP route.
-- insert:
-    - id: plugin-doctor
-      name: 'dsh-plugin-doctor'

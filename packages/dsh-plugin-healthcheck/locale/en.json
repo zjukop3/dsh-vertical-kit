@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Plugin doctor — what in this profile will break on the next DSH version",
+    "title": "Plugin healthcheck — what in this profile will break on the next DSH version",
     "description": "Scans the plugins installed in a DSH profile and answers four questions in one command: which ones declare an engines.dsh range that excludes the version you run, which cannot install at all (no dsh.bundle.patch, missing patch file, missing entry), which ship a TypeScript entry that rc.8+ refuses to strip inside node_modules, and which fall behind their npm release. Offline by default."
   }
 }

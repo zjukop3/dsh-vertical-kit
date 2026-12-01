@@ -1,0 +1,4 @@
+# One package adds an agent tool (plugin_healthcheck) next to the Host API — no HTTP route.
+- insert:
+    - id: plugin-healthcheck
+      name: 'dsh-plugin-healthcheck'

@@ -81,7 +81,7 @@ function home() {
 <h1>行业场景交付检查</h1>
 <p>Agent 已经产出结果、有人准备接手的那一刻，每个检查各自决定一件事：这份文件是否交代了它该交代的东西。${CHECKS.length} 个检查覆盖二十种交付物——合同、发票、商品信息、会议纪要、简历、周报、发布说明、缺陷报告、接口文档、测试报告、提交信息、PR 描述、需求文档、架构决策、Dockerfile、.env 示例、LICENSE、事故复盘、运维手册、上手指南。每个都是单个命令，从文件本身判定，不调用模型。</p>
 <table><tr><th>检查清单</th><th>npm 包</th><th>搜索名词</th><th>它决定什么</th></tr>${rows}</table>
-<p><a href="${ORIGIN}/plugin-doctor/">插件体检：这个 profile 里哪些插件会在下次 DSH 升级时挂 →</a></p>
+<p><a href="${ORIGIN}/plugin-healthcheck/">插件体检：这个 profile 里哪些插件会在下次 DSH 升级时挂 →</a></p>
 <p><a href="./defects/">${LEDGER.total} 个检测器缺陷（每条带复现输入）→</a></p>\n<p><a href="./corpus/">这 ${CHECKS.length} 个检查的语料状况（哪些真有真实文件跑过）→</a></p>
 <p><a href="./compare/">全部 ${CHECKS.length} 个检查一览 →</a>（按文件类型选：合同/发票/纪要/简历/Dockerfile/LICENSE…）</p>
 <p><a href="${esc(`${ORIGIN}/document-check/`)}">一条工具，${CHECKS.length + 4} 个检查 →</a>（<code>dsh-document-check</code>：让 agent 在交付前自己查，不用人记得去 POST）</p>
@@ -140,11 +140,11 @@ ${fixtures.filter(check => check.basis).map(check => `<tr><td>${esc(check.slug)}
 // 被模型自己调用。它值得单独一页，因为读者要回答的问题不一样——不是「哪个检查适合这份
 // 文件」，而是「怎么让 agent 在交付前自己查」。
 const TOOL = { slug: 'document-check', pkg: 'dsh-document-check' }
-// 第二个不是文档检查：plugin-doctor 诊断本机 profile 里装的插件。它同样是一个包、
+// 第二个不是文档检查：plugin-healthcheck 诊断本机 profile 里装的插件。它同样是一个包、
 // 同样要有一页——site 的闸要求「每个包都出现在首页」，这条闸本身就是纪律。
-const DOCTOR = { slug: 'plugin-doctor', pkg: 'dsh-plugin-doctor' }
+const HEALTH = { slug: 'plugin-healthcheck', pkg: 'dsh-plugin-healthcheck' }
 
-function doctorPage() {
+function healthPage() {
   const rules = [
     ['engines-mismatch', 'error', 'engines.dsh 的范围不包含你在跑的版本——声明上就不支持，升级/运行都可能挂'],
     ['engines-missing', 'warn', '没写 engines.dsh——升级时只能靠运气'],
@@ -160,14 +160,14 @@ function doctorPage() {
   ]
   const rows = rules.map(([rule, level, note]) => `<tr><td><code>${esc(rule)}</code></td><td>${level === 'error' ? '<strong>error</strong>' : 'warn'}</td><td>${esc(note)}</td></tr>`).join('')
   return `<!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>插件体检：这个 profile 里哪些插件会在下次 DSH 升级时挂 · dsh-vertical-kit</title><meta name="description" content="dsh-plugin-doctor 扫一个 DSH profile 里装着的插件，一条命令回答四件事：谁声明的 DSH 范围不包含当前版本、谁根本装不上、谁发了 TypeScript 入口、谁的 bin 键让 npx 404。默认离线。"><meta name="robots" content="index,follow"><link rel="canonical" href="${esc(`${ORIGIN}/plugin-doctor/`)}"><style>${styles}</style></head><body><main>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>插件体检：这个 profile 里哪些插件会在下次 DSH 升级时挂 · dsh-vertical-kit</title><meta name="description" content="dsh-plugin-healthcheck 扫一个 DSH profile 里装着的插件，一条命令回答四件事：谁声明的 DSH 范围不包含当前版本、谁根本装不上、谁发了 TypeScript 入口、谁的 bin 键让 npx 404。默认离线。"><meta name="robots" content="index,follow"><link rel="canonical" href="${esc(`${ORIGIN}/plugin-healthcheck/`)}"><style>${styles}</style></head><body><main>
 <p class="eyebrow">DSH VERTICAL KIT · 本机诊断</p>
 <h1>哪些插件会在下次升级时挂</h1>
 <p>它读的是<strong>本机真实状态</strong>：一个 profile 的 <code>node_modules</code> 里装着的插件，逐个体检。生态里被装起来的工具都在「每天会打开一次」的位置——升级完 DSH 插件挂了、某个插件装不上，这两个时刻人一定会找工具，而只有本机能回答「我这台机器上哪几个会挂」。</p>
-<pre><code>npx dsh-plugin-doctor --dsh 0.2.2-rc.5
-npx dsh-plugin-doctor --profile desktop --dsh 0.2.2-rc.5 --json</code></pre>
-<p>装进 DSH 之后，同一个诊断也是一条 agent 工具 <code>plugin_doctor</code>：</p>
-<pre><code>dsh plugin --profile &lt;profile&gt; add ${DOCTOR.pkg}</code></pre>
+<pre><code>npx dsh-plugin-healthcheck --dsh 0.2.2-rc.5
+npx dsh-plugin-healthcheck --profile desktop --dsh 0.2.2-rc.5 --json</code></pre>
+<p>装进 DSH 之后，同一个诊断也是一条 agent 工具 <code>plugin_healthcheck</code>：</p>
+<pre><code>dsh plugin --profile &lt;profile&gt; add ${HEALTH.pkg}</code></pre>
 <h2>它会报什么</h2>
 <table><tr><th>规则</th><th>级别</th><th>含义</th></tr>${rows}</table>
 <h2>它不回答什么</h2>
@@ -343,13 +343,13 @@ ${rows}
 <p><a href="./">← 回到 ${CHECKS.length} 个检查一览</a></p>
 </main></body></html>`
 }
-await mkdir(resolve(root, 'site', DOCTOR.slug), { recursive: true })
-await writeFile(resolve(root, 'site', DOCTOR.slug, 'index.html'), doctorPage())
+await mkdir(resolve(root, 'site', HEALTH.slug), { recursive: true })
+await writeFile(resolve(root, 'site', HEALTH.slug, 'index.html'), healthPage())
 await mkdir(resolve(root, 'site', TOOL.slug), { recursive: true })
 await writeFile(resolve(root, 'site', TOOL.slug, 'index.html'), toolPage())
 await mkdir(resolve(root, 'site', 'defects'), { recursive: true })
 await writeFile(resolve(root, 'site', 'defects', 'index.html'), defectsPage())
-const urls = [`${ORIGIN}/`, `${ORIGIN}/document-check/`, `${ORIGIN}/plugin-doctor/`, `${ORIGIN}/compare/`, `${ORIGIN}/corpus/`, `${ORIGIN}/defects/`, ...CHECKS.map(check => `${ORIGIN}/${check.slug}/`)]
+const urls = [`${ORIGIN}/`, `${ORIGIN}/document-check/`, `${ORIGIN}/plugin-healthcheck/`, `${ORIGIN}/compare/`, `${ORIGIN}/corpus/`, `${ORIGIN}/defects/`, ...CHECKS.map(check => `${ORIGIN}/${check.slug}/`)]
 await writeFile(resolve(root, 'site/robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`)
 if (indexNow) await writeFile(resolve(root, `site/${indexNow.key}.txt`), `${indexNow.key}\n`)
 await writeFile(resolve(root, 'site/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(loc => `  <url><loc>${esc(loc)}</loc></url>`).join('\n')}\n</urlset>\n`)

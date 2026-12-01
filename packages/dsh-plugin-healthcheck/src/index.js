@@ -184,12 +184,12 @@ export function inspectProfile(profileDir, dshVersion) {
 // 本机文件读取面。诊断要读的是**本机 profile**，CLI 已经够了——而且没有 apply 的包不会
 // 被 check-suite 当成一条要挂载的路由（dsh-document-check 是同一个先例）。
 
-// 同一个诊断也做成一条 agent 工具：`plugin_doctor`。
+// 同一个诊断也做成一条 agent 工具：`plugin_healthcheck`。
 //
 // 为什么要有这一层：诊断的价值出现在两个时刻——「升级完 DSH 插件挂了」「这个装不上」。
 // 那两个时刻用户会去问 agent。CLI 要他自己想起来敲命令，工具是模型能自己看见并调用的形状，
 // 与 dsh-document-check 的理由相同。只读本机 profile 目录，不联网、不执行插件代码。
-export const toolName = 'plugin_doctor'
+export const toolName = 'plugin_healthcheck'
 
 export function toolSpec(defaults = {}) {
   return {
@@ -230,7 +230,7 @@ export function toolSpec(defaults = {}) {
 
 // 插件加载入口：把上面那条工具注册进 DSH。渲染成 tool 需要宿主提供的 defineTool，
 // 所以这里用 apply 时再取，而不是在模块顶层 import（库用法不该被宿主 API 绑住）。
-export const name = 'plugin-doctor'
+export const name = 'plugin-healthcheck'
 export const inject = ['tools']
 
 export function apply(ctx, config = {}) {

@@ -1,4 +1,4 @@
-# dsh-plugin-doctor
+# dsh-plugin-healthcheck
 
 **这个 profile 里，哪些插件会在下次 DSH 升级时挂。**
 
@@ -11,9 +11,9 @@
 一条命令，读本机真实状态：
 
 ```sh
-npx dsh-plugin-doctor --dsh 0.2.2-rc.5            # 扫所有 profile
-npx dsh-plugin-doctor --profile desktop --dsh 0.2.2-rc.5
-npx dsh-plugin-doctor --json --dsh 0.2.2-rc.5     # 机器可读
+npx dsh-plugin-healthcheck --dsh 0.2.2-rc.5            # 扫所有 profile
+npx dsh-plugin-healthcheck --profile desktop --dsh 0.2.2-rc.5
+npx dsh-plugin-healthcheck --json --dsh 0.2.2-rc.5     # 机器可读
 ```
 
 输出是逐条可操作的事实，不是评分：
@@ -59,10 +59,23 @@ echo $?   # 1
 ## 装进 DSH
 
 ```sh
-dsh plugin --profile <name> add dsh-plugin-doctor
+dsh plugin --profile <name> add dsh-plugin-healthcheck
 ```
 
 装好后同一个诊断也在 `POST /plugin-doctor/api` 上：`{"profile": "/path/to/profile", "dsh": "0.2.2-rc.5"}`。
+
+## 和已有的 dsh-plugin-doctor 有什么区别
+
+npm 上 `dsh-plugin-doctor` 这个位置已经有人占了（Xrainsmile/DSH-Plugin-Doctor，2026-08 起，v0.1.1）。查过之后我才知道，所以这里把它写清楚，而不是假装没有：
+
+|  | 既有 dsh-plugin-doctor | 这个包 |
+|---|---|---|
+| 形态 | 独立 CLI（`commander` + `tar`/`yaml`/`semver`） | **DSH 插件**：`dsh plugin add` 装得上，并注册 agent 工具 `plugin_healthcheck` |
+| 自身声明 | `dsh: {}` 空、无 `engines.dsh` —— 按目录规则它自己不算可安装的 DSH 插件 | `dsh.bundle.patch` + `engines.dsh` 齐全（本工具自己的判据也过） |
+| 判据 | 兼容性、安全、隔离安装、回滚 | 只做一件事：**这个 profile 里的插件会不会在下次升级时挂**，判据全部来自 `engines.dsh` 与安装面 |
+| 维护 | 最后推送 2026-08-19，0 星，603 次/月下载 | 本仓同仓维护，随判据迭代 |
+
+如果你要的是隔离安装与回滚，用它；要的是「升级前先知道哪几个会挂、并且能被 agent 直接调用」，用这个。
 
 ## 诚实边界
 
