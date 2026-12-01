@@ -1,0 +1,57 @@
+{
+  "name": "dsh-plugin-doctor",
+  "version": "0.1.0",
+  "description": "Diagnose the plugins installed in a DSH profile: which ones will break on the next DSH version (engines.dsh), which cannot install at all (dsh.bundle.patch, patch file, entry file), which fall behind their npm release, and which ship a TypeScript entry that Node refuses to strip. Offline by default; one command, no registry needed.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "bin": {
+    "plugin-doctor": "./bin/cli.js",
+    "dsh-plugin-doctor": "./bin/cli.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+  },
+  "files": [
+    "src",
+    "bin",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "locale"
+  ],
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "doctor",
+    "profile",
+    "compat",
+    "engines",
+    "插件体检",
+    "兼容性"
+  ],
+  "license": "MIT",
+  "author": "zjukop3",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zjukop3/dsh-vertical-kit.git",
+    "directory": "packages/dsh-plugin-doctor"
+  },
+  "dependencies": {
+    "semver": "^7.7.1"
+  },
+  "homepage": "https://zjukop3.github.io/dsh-vertical-kit/plugin-doctor/"
+}

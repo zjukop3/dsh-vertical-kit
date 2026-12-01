@@ -1,0 +1,79 @@
+# dsh-plugin-doctor
+
+**这个 profile 里，哪些插件会在下次 DSH 升级时挂。**
+
+## 前置要求
+
+- Node ≥ 22.19（本包只读本机文件，不联网）
+- 一个装过插件的 DSH profile：`~/.dsh/profiles/<name>/node_modules`（用 `DSH_HOME` 可改根目录）
+- 想知道「会不会挂」，需要给出目标 DSH 版本：`--dsh 0.2.2-rc.5`（不给就只查「装不装得上」）
+
+一条命令，读本机真实状态：
+
+```sh
+npx dsh-plugin-doctor --dsh 0.2.2-rc.5            # 扫所有 profile
+npx dsh-plugin-doctor --profile desktop --dsh 0.2.2-rc.5
+npx dsh-plugin-doctor --json --dsh 0.2.2-rc.5     # 机器可读
+```
+
+输出是逐条可操作的事实，不是评分：
+
+```
+desktop: 10 个插件，2 个会挂
+  error dsh-lsp-actions@0.5.6  engines-mismatch  engines.dsh 是 >=0.1.2-rc.1 <0.2.0，装着的 DSH 是 0.2.2-rc.5
+  warn  dsh-purge-community@1.7.25  bin-name-mismatch  bin 的键是 dsh-purge，没有一个是包名——`npx dsh-purge-community` 会 404
+```
+
+### 你应该看到
+
+干净时最后一行是 `合计 N 个插件，0 个会挂`，退出码 `0`；有问题时每个问题一行，最后一行给出总数，
+退出码 `1`：
+
+```
+合计 94 个插件，2 个会挂（目标 DSH 0.2.2-rc.5）
+echo $?   # 1
+```
+
+退出码：`0` 干净，`1` 有会挂的插件，`2` 用法/读取错误——可以直接接 CI。
+
+## 它判定什么规则
+
+| 问题 | 规则 | 级别 |
+|---|---|---|
+| 声明支持的 DSH 范围是否包含你在跑的版本 | `engines-mismatch` | error |
+| 有没有写 `engines.dsh`（没写就只能靠运气） | `engines-missing` | warn |
+| 能不能装：`dsh.bundle.patch` 声明、文件在、挂的是自己 | `bundle-missing` / `patch-missing` / `patch-name-mismatch` | error / warn |
+| 入口是否存在、是不是 TypeScript 源码（rc.8 起会被 Node 拒绝） | `entry-missing` / `ts-entry` | error |
+| `npx <包名>` 会不会 404 | `bin-name-mismatch` | warn |
+
+**不回答「能不能真的跑起来」。** 那是运行时问题，只有跑一次才知道（生态里已有工具在做这件事）。
+本工具的取舍是：**装得上、声明兼容、入口正确**这三类问题占实际故障的大头，而且能离线秒判。
+
+## 判据从哪来
+
+- 目录的收录规则（`dsh.bundle.patch` 是第一号打回理由）；
+- 生态里公开的 rc.8 兼容性回归：12 个高星插件在 rc.8 上装不上/起不来，根因是未编译的
+  TypeScript 入口与构建脚本被 pnpm 11 的 `allowBuilds` 拦住；
+- 目录自己的 issue：列出版本最多滞后 24 小时。
+
+## 装进 DSH
+
+```sh
+dsh plugin --profile <name> add dsh-plugin-doctor
+```
+
+装好后同一个诊断也在 `POST /plugin-doctor/api` 上：`{"profile": "/path/to/profile", "dsh": "0.2.2-rc.5"}`。
+
+## 诚实边界
+
+- 只认 `engines.dsh` 的**声明**。声明了不支持但实际能跑的插件会被报出来——那是声明错了，值得改。
+- 不联网时不检查「落后于 npm 上最新版」。
+- 不执行插件代码，不读 registry 的私有信息。
+
+## 遇到问题
+
+诊断结果看着不对（比如它报了一个你认为能跑的插件），把那一行连同 `--json` 输出贴到
+[dsh-vertical-kit issues](https://github.com/zjukop3/dsh-vertical-kit/issues)——判据在
+`src/index.js` 的 `RULES` 里，一条规则一个用例，改起来很快。
+
+MIT。

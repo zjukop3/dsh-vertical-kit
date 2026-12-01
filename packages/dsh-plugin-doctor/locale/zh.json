@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "插件体检——这个 profile 里哪些插件会在下次 DSH 升级时挂",
+    "description": "扫一个 DSH profile 里装着的插件，一条命令回答四个问题：谁声明的 engines.dsh 范围不包含你在跑的版本；谁根本装不上（没有 dsh.bundle.patch、patch 文件缺失、入口缺失）；谁把 TypeScript 入口直接发了出来（rc.8 起 Node 拒绝对 node_modules 做类型剥离）；谁落后于 npm 上的发布版本。默认不联网。"
+  }
+}
