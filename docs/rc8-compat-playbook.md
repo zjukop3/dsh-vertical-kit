@@ -69,6 +69,34 @@ gh api repos/<owner>/<repo>/contents/package.json --jq '.content' | base64 -d | 
 `engines.dsh` 写 `<0.2.0` 而当前是 `0.2.2-rc.5`，在有些工具眼里就是「不兼容」。缺 `engines.dsh`
 则连判断依据都没有。修法：补/更新范围——**声明错了比没写更糟**，因为它会让下游工具把你标红。
 
+## 已验证的修法（2026-12-02，本机跑通，含启动）
+
+拿 `bowenliang123/dsh-context` 做的完整实验，结论是**「构建一次 → 发 tarball」这条路可行**：
+
+```sh
+# 1. 仓库里没有 lib/，main 却指向它
+curl -sL https://api.github.com/repos/bowenliang123/dsh-context/tarball/HEAD | tar -xz
+cd bowenliang123-dsh-context-*/ && jq -r .main package.json      # lib/index.js
+ls lib 2>/dev/null || echo '没有 lib/ —— 从源码安装后入口不存在'
+
+# 2. 构建一次（2 分钟）
+pnpm install --ignore-scripts && npx tsdown
+ls lib        # client.js  index.d.ts  index.js
+
+# 3. 打包 → 装进一个干净的 profile → 启动
+pnpm pack                       # dsh-context-0.90.0.tgz
+dsh <newprofile> --from-default-profile web --dump-config
+dsh plugin --profile <newprofile> add ./dsh-context-0.90.0.tgz     # Done in 837ms
+dsh <newprofile> --port 3092 --no-open                             # GET / → 401（服务起来了）
+ls ~/.dsh/profiles/<newprofile>/node_modules/dsh-context/lib        # 三个文件都在
+```
+
+实测数据：源码树无 `lib/`；构建产出 233 KB；`pnpm install --ignore-scripts` 用了 2 分 11 秒；
+装 tarball 用 837 毫秒；启动后 `GET /` 返回 401（= 服务起来了，只是要 token）。
+
+所以给作者的建议顺序是：**发 release tarball + 目录条目加 `tarball:`**（改动落在他自己的发布流程
+和目录数据上，不往 git 历史里塞产物），其次才是提交 `lib/`。
+
 ## 自查工具
 
 本仓的 `dsh-plugin-healthcheck` 就是按这四类做的：
