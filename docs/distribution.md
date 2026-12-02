@@ -29,6 +29,14 @@
 | [awesome-dsh-plugin#18455](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/issues/18455) | `contributing.md` 的规则比实际合并的严格：全量 12,960 份条目里有 91 份按实践写、44 份连示例的行内注释一起抄、3 份是 JSON | 2026-11-24 |
 | [awesome-dsh-plugin#18834](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/18834) | 上述 issue 的回复（维护者 fkysly：「glad to take a doc PR doing both (1) and (2)」）→ 提了文档 PR：把「CI 自动检查」与「维护者阅读」分开列，示例 YAML 去掉注释，加一行本地自查命令 | 2026-11-25 |
 
+## 修到别人仓库里的东西（2026-12-02 起）
+
+| 位置 | 内容 | 状态 |
+|---|---|---|
+| [dsh-context#287](https://github.com/bowenliang123/dsh-context/issues/287) | 源码树没有 `lib/`，`main` 却指向它 → 从源码装必然没有入口。附本机实测的完整修法（构建 1.8s、装包 837ms、启动 401） | open |
+| [dsh-noema#5](https://github.com/ZSeven-W/dsh-noema/issues/5) | 同一类：`main` 指向未提交的构建产物 | open |
+| [awesome-dsh-plugin#2582 评论](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/issues/2582) | 在 27 条评论的兼容性线程里给出 12 个坏插件中的 4 个的静态分类，并指出 `dsh-desktop` 其实是 Electron 应用（`dsh: {}`），不该混进「启动崩溃」 | 已发 |
+
 ## 观察到的竞争
 
 同一个目录里，同类「文档检查」在被别人陆续提交：`dsh-lc-doc-check`、`dsh-gongwen-word-check`、
