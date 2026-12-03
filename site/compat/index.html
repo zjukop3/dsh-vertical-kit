@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>40 个最常被装的 DSH 插件，在 0.2.2-rc.5 上装得上吗 · dsh-vertical-kit</title><meta name="description" content="按 npm 周下载量取前 40 个 dsh 插件，逐个装进全新 profile 再启动一次：39 个装得上也起得来，1 个因 node-pty 的构建脚本被 pnpm 11 拦下；22 个装到的不是 latest，全部落在 24 小时冷却期内。数据、命令、边界值都在这里。"><meta name="robots" content="index,follow"><link rel="canonical" href="https://zjukop3.github.io/dsh-vertical-kit/compat/"><style>body{max-width:900px;margin:6vh auto;padding:24px;background:#fafaf8;color:#0a0a0a;font:16px/1.7 system-ui,sans-serif}main{border-top:8px solid #b8860b}h1{font-size:clamp(30px,5.5vw,48px);font-weight:250;line-height:1.15;margin-bottom:16px}h2{font-size:22px;font-weight:500;margin-top:36px}p,li,td,th{color:#3d3d3d}a{color:#002fa7}code{font:.9em/1.5 ui-monospace,monospace;background:#f0f0ee;padding:2px 5px;border-radius:3px}pre{padding:14px;overflow:auto;background:#0a0a0a;color:#fff}pre code{background:none;color:inherit;padding:0}table{border-collapse:collapse;width:100%;font-size:13px;margin:16px 0}th,td{border:1px solid #d4d4d2;padding:7px 9px;text-align:left;vertical-align:top}th{background:#f0f0ee}.eyebrow{font:12px/1.4 ui-monospace,monospace;letter-spacing:.12em;color:#b8860b}.ok{color:#0a6b2c}.no{color:#a30000}.mute{color:#8a8a8a}.limit{margin-top:28px;padding:14px 18px;background:#f0f0ee;border-left:4px solid #b8860b}small{display:block;margin-top:32px;color:#737373}</style></head><body><main>
+<p class="eyebrow">DSH VERTICAL KIT · MEASURED · 2026-12-03</p>
+<h1>装得上吗，起来了吗，装到的是哪一版</h1>
+<p>这不是估算。取 npm 上关键词含 <code>dsh</code> 的包、按周下载量排前 40 名，逐个
+<code>dsh plugin --profile &lt;新 profile&gt; add &lt;包&gt;</code>，记退出码；装上的再启动一次，
+<code>curl /</code> 拿到任何 HTTP 码就算起来。失败的包在<strong>全新 profile</strong> 里单独重测，避免前一个包的失败污染结论。</p>
+<p>全部量在 <strong>DSH 0.2.2-rc.5</strong>、registry https://registry.npmjs.org、pnpm 11.28.5（DSH 自带的 primary-runtime/dependencies/pnpm） 上。空 profile 的启动基线是 1663ms。</p>
+
+<h2>结果</h2>
+<p>40 个包里 <strong>39 个装得上也起得来</strong>；
+1 个装不上（<code>dsh-bash-terminal-ts</code>）。
+装一次中位 4037ms（p90 10659ms，最慢 23923ms），
+启动一次中位 2530ms（p90 3167ms，最慢 3816ms）。
+33/40 个在官方插件目录里。</p>
+
+<h2>三件量出来的事</h2>
+<h2>40 个里 39 个装得上、起得来；唯一装不上的是下载量第 25 名的 dsh-bash-terminal-ts</h2>
+<p>dsh plugin add dsh-bash-terminal-ts 退出码 1：node-pty@1.2.0-beta.15 要跑 postinstall，pnpm 11 默认不跑（ERR_PNPM_IGNORED_BUILDS）。这不是版本问题，0.11.1/0.11.2 都一样。</p>
+
+
+
+<h2>一次构建失败会把整个 profile 的安装卡死</h2>
+<p>同一个 profile 里，失败之后接着装 10 个完全无关的包（dsh-image-gen、dsh-talk-map、@liustack/modsearch …）全部以同样的 ERR_PNPM_IGNORED_BUILDS 失败；这 10 个在全新 profile 里 10/10 成功。用户看到的是「什么都装不上了」，而错误信息指向的是第一个包。</p>
+<pre><code>在 ~/.dsh/profiles/&lt;名字&gt;/pnpm-workspace.yaml 加 allowBuilds:\n  node-pty: true（实测解锁；旧键 onlyBuiltDependencies 在 pnpm 11 里写了等于没写）</code></pre>
+
+<p class="mute">被误伤：<code>dsh-image-gen</code> <code>dsh-bottom-info-bar</code> <code>dsh-paste-dock</code> <code>@michengai/dsh-skills-manager</code> <code>@xmanrui/dsh-im</code> <code>dsh-spirit</code> <code>dsh-talk-map</code> <code>dsh-plugin-wallpaper-engine</code> <code>@liustack/modsearch</code> <code>dsh-skill-mcp-market</code></p>
+<h2>装到的版本永远不是 npm 上的 latest：22/22 的「落后」都是 24 小时冷却</h2>
+<p>pnpm 11（11.28.5）拒绝安装 24 小时内发布的版本。实测边界：dsh-mobile-plugin 拿到 0.5.153（发布 25.00h），跳过 0.5.154（22.14h）；dsh-agent-compare 拿到 3.4.1（84.5h），跳过 3.6.1（23.2h）。本次 40 个包里 22 个装到的不是 latest，全部落在 24 小时内，没有一个是真落后。</p>
+
+<p>所以「落后于最新版」这类提示必须对着「发布满 24 小时的最新版」比，否则给出的升级命令当天装不上。</p>
+
+<h2>镜像不是变量</h2>
+<p>这台机器的 ~/.npmrc 指向 registry.npmmirror.com，但 40 个包的 dist-tags.latest 与 npmjs 完全一致（40/40）——本次差异全部来自 pnpm 的冷却期，不是镜像滞后。</p>
+
+
+
+<h2>我自己刚发的版本也装不到——作者和用户撞的是同一堵墙</h2>
+<p>0.2.0/0.3.0/0.3.1 三个版本都是今天发的（分别 0.64h / 0.06h / 0.04h 前）。在全新 profile 里 dsh plugin add dsh-plugin-healthcheck 装到的是 0.1.0（43.15h 前发布）——不是 0.3.1。也就是说：一份说「升级到 X」的说明，今天发出去是没人能照做的。</p>
+<pre><code>dsh plugin --profile &lt;名字&gt; add dsh-plugin-healthcheck@0.3.1（显式版本号不受冷却期限制，实测装到 0.3.1）</code></pre>
+<p>对插件作者：发版后 24 小时内，用户走默认安装路径拿到的是上一版；发布说明里要给显式版本命令。对检查器：「落后于最新版」必须按可安装版本判断，否则会对每个刚发版的作者喊一次狼。</p>
+
+
+<h2>逐包数据</h2>
+<table><tr><th>#</th><th>包</th><th>装到的版本</th><th>安装</th><th>启动</th><th>启动耗时</th><th>版本差</th></tr>
+<tr>
+<td>1</td>
+<td><code>dsh-mobile-plugin</code></td>
+<td>0.5.153 <span class="mute">(latest 0.5.156)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2105ms</td>
+<td>冷却 <span class="mute">9.9h</span></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>dshmarket</code></td>
+<td>1.85.2</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1095ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>dsh-remote</code></td>
+<td>1.6.5</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1585ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>dsh-context</code></td>
+<td>0.90.0 <span class="mute">(latest 0.90.1)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1701ms</td>
+<td>冷却 <span class="mute">7.5h</span></td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>dsh-agent-compare</code></td>
+<td>3.4.1 <span class="mute">(latest 3.6.1)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1654ms</td>
+<td>冷却 <span class="mute">23.3h</span></td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>dsh-plugin-catalog</code></td>
+<td>2026.1201.30268 <span class="mute">(latest 2026.1202.30743)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1143ms</td>
+<td>冷却 <span class="mute">18.9h</span></td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>dsh-prime-memory</code></td>
+<td>0.29.9 <span class="mute">(latest 0.29.10)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1583ms</td>
+<td>冷却 <span class="mute">21.5h</span></td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>dsh-perm-gate</code></td>
+<td>5.10.2 <span class="mute">(latest 5.10.3)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1702ms</td>
+<td>冷却 <span class="mute">22.8h</span></td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>dsh-pet</code></td>
+<td>0.4.9</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1653ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>dsh-cost-meter</code></td>
+<td>1.9.100 <span class="mute">(latest 1.9.102)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>1734ms</td>
+<td>冷却 <span class="mute">0.7h</span></td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>dsh-union-search</code></td>
+<td>0.23.0 <span class="mute">(latest 0.24.11)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>3816ms</td>
+<td>冷却 <span class="mute">9.7h</span></td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>dsh-connect-workbuddy</code></td>
+<td>5.35.2 <span class="mute">(latest 5.36.1)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>3730ms</td>
+<td>冷却 <span class="mute">13.2h</span></td>
+</tr>
+<tr>
+<td>13</td>
+<td><code>dsh-ops</code></td>
+<td>0.5.7</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2609ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>14</td>
+<td><code>dsh-free-search</code></td>
+<td>0.9.95 <span class="mute">(latest 0.9.96)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2562ms</td>
+<td>冷却 <span class="mute">12.7h</span></td>
+</tr>
+<tr>
+<td>15</td>
+<td><code>dsh-youtulh-workbench</code></td>
+<td>0.16.25</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2770ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>16</td>
+<td><code>ds-harness-remote</code></td>
+<td>0.6.9</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2205ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>17</td>
+<td><code>dsh-windows-parallel-mcp</code></td>
+<td>0.17.0</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2554ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>18</td>
+<td><code>dsh-mnemon</code></td>
+<td>0.5.59</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2724ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>19</td>
+<td><code>dsh-session-guard</code></td>
+<td>4.7.1 <span class="mute">(latest 4.7.2)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>3136ms</td>
+<td>冷却 <span class="mute">22.8h</span></td>
+</tr>
+<tr>
+<td>20</td>
+<td><code>dsh-whale-widget</code></td>
+<td>0.4.2</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2523ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>21</td>
+<td><code>dsh-windows-mcp</code></td>
+<td>0.2.15</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2619ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>22</td>
+<td><code>@mebular/dsh-plugin</code></td>
+<td>0.3.7</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2637ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>23</td>
+<td><code>dsh-manage-session</code></td>
+<td>2.0.35 <span class="mute">(latest 2.0.36)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>3167ms</td>
+<td>冷却 <span class="mute">21.9h</span></td>
+</tr>
+<tr>
+<td>24</td>
+<td><code>dsh-tidy-display</code></td>
+<td>0.9.1 <span class="mute">(latest 0.9.2)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>3139ms</td>
+<td>冷却 <span class="mute">22.8h</span></td>
+</tr>
+<tr>
+<td>25</td>
+<td><code>dsh-bash-terminal-ts</code></td>
+<td>— <span class="mute">(latest 0.11.2)</span></td>
+<td class="no">失败</td>
+<td class="no">起不来</td>
+<td>—</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>26</td>
+<td><code>dsh-brief-sidebar</code></td>
+<td>0.9.31 <span class="mute">(latest 0.9.32)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2525ms</td>
+<td>冷却 <span class="mute">23h</span></td>
+</tr>
+<tr>
+<td>27</td>
+<td><code>@qianhaoq/dsh-dota2ai</code></td>
+<td>0.2.116 <span class="mute">(latest 0.2.130)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2530ms</td>
+<td>冷却 <span class="mute">8.8h</span></td>
+</tr>
+<tr>
+<td>28</td>
+<td><code>@michengai/dsh-archive-manager</code></td>
+<td>1.5.1</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2535ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>29</td>
+<td><code>deep-view</code></td>
+<td>0.1.2</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>2516ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>30</td>
+<td><code>ds-bot</code></td>
+<td>0.4.5</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>3045ms</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>31</td>
+<td><code>dsh-image-gen</code></td>
+<td>0.12.4 <span class="mute">(latest 0.12.5)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td>冷却 <span class="mute">13.6h</span></td>
+</tr>
+<tr>
+<td>32</td>
+<td><code>dsh-bottom-info-bar</code></td>
+<td>1.30.4 <span class="mute">(latest 1.31.0)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td>冷却 <span class="mute">15.6h</span></td>
+</tr>
+<tr>
+<td>33</td>
+<td><code>dsh-paste-dock</code></td>
+<td>0.2.3 <span class="mute">(latest 0.2.4)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td>冷却 <span class="mute">22.7h</span></td>
+</tr>
+<tr>
+<td>34</td>
+<td><code>@michengai/dsh-skills-manager</code></td>
+<td>1.5.7</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>35</td>
+<td><code>@xmanrui/dsh-im</code></td>
+<td>5.10.0 <span class="mute">(latest 5.11.0)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td>冷却 <span class="mute">6.7h</span></td>
+</tr>
+<tr>
+<td>36</td>
+<td><code>dsh-spirit</code></td>
+<td>0.13.7 <span class="mute">(latest 0.13.9)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td>冷却 <span class="mute">21.3h</span></td>
+</tr>
+<tr>
+<td>37</td>
+<td><code>dsh-talk-map</code></td>
+<td>0.8.66</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>38</td>
+<td><code>dsh-plugin-wallpaper-engine</code></td>
+<td>1.5.0 <span class="mute">(latest 1.5.1)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td>冷却 <span class="mute">22.2h</span></td>
+</tr>
+<tr>
+<td>39</td>
+<td><code>@liustack/modsearch</code></td>
+<td>5.10.17</td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td><span class="mute">—</span></td>
+</tr>
+<tr>
+<td>40</td>
+<td><code>dsh-skill-mcp-market</code></td>
+<td>0.5.226 <span class="mute">(latest 0.5.232)</span></td>
+<td class="ok">装上了</td>
+<td class="ok">起来了</td>
+<td>—</td>
+<td>冷却 <span class="mute">5.7h</span></td>
+</tr>
+</table>
+
+<div class="limit">
+<p><strong>这份数据说明什么、不说明什么。</strong>它说明「在今天的 rc.5 上，这些包装得上、起得来、装到哪个版本」。
+它<strong>不</strong>说明插件功能对不对、会不会在别的 DSH 版本上挂、会不会在别的操作系统上挂。
+一行 <code>dsh plugin add</code> 成功不等于插件在真实使用中不出错——那只有跑起来用才知道。</p>
+</div>
+
+<h2>自己复现</h2>
+<pre><code># 一个全新的 profile，只装插件、不改配置
+dsh vivo-compat --from-default-profile web --dump-config
+
+# 逐个装（--profile 后面的名字自己取）
+dsh plugin --profile vivo-compat add &lt;包名&gt;
+
+# 启动一次，拿到任意 HTTP 码即算起来了
+dsh --profile vivo-compat --no-open --port 5977 &amp;
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5977/</code></pre>
+<p>数据文件：<a href="https://github.com/zjukop/dsh-vertical-kit/blob/main/docs/compat/rc5-install-probe-2026-12-03.json">rc5-install-probe-2026-12-03.json</a>。
+用它做判据的工具是 <a href="../plugin-healthcheck/">插件体检</a>——这轮测量直接改掉了它的两条规则（版本目标、以及 <code>builds-blocked</code>）。</p>
+<p><a href="../">← 回到这一套检查</a></p>
+<small>测量于 2026-12-03T10:15+08:00，作者 zjukop。数字全部来自本机两次真实运行的日志，没有一个是推算的。</small>
+</main></body></html>

@@ -46,8 +46,10 @@ echo $?   # 1
 | 能不能装：`dsh.bundle.patch` 声明、文件在、挂的是自己 | `bundle-missing` / `patch-missing` / `patch-name-mismatch` | error / warn |
 | 入口是否存在、是不是 TypeScript 源码（rc.8 起会被 Node 拒绝） | `entry-missing` / `ts-entry` | error |
 | `npx <包名>` 会不会 404 | `bin-name-mismatch` | warn |
-| 落后于 npm 最新版（`--online`） | `version-behind` | warn，附升级命令 |
+| 落后于「今天装得到的版本」（`--online`） | `version-behind` | warn，附升级命令 |
+| npm 上有新版，但还在 pnpm 的 24 小时冷却期里（`--online`） | `version-immature` | info，只说「还等多久」 |
 | npm 上根本没有这个包——只能从 git 源装，构建一挂就没人能装（`--online`） | `not-published` | warn |
+| 依赖要跑安装脚本、而这个 profile 没批 `allowBuilds`——之后每一次 `dsh plugin add` 都会失败 | `builds-blocked` | warn，附 `pnpm-workspace.yaml` 的修法 |
 
 **不回答「能不能真的跑起来」。** 那是运行时问题，只有跑一次才知道（生态里已有工具在做这件事）。
 本工具的取舍是：**装得上、声明兼容、入口正确**这三类问题占实际故障的大头，而且能离线秒判。
@@ -58,6 +60,17 @@ echo $?   # 1
 - 生态里公开的 rc.8 兼容性回归：12 个高星插件在 rc.8 上装不上/起不来，根因是未编译的
   TypeScript 入口与构建脚本被 pnpm 11 的 `allowBuilds` 拦住；
 - 目录自己的 issue：列出版本最多滞后 24 小时。
+- **pnpm 11 的发布冷却期是 24 小时**：实测（2026-12-03，DSH 0.2.2-rc.5 自带 pnpm 11.28.5）
+  `pnpm add dsh-mobile-plugin` 装到 `0.5.153`（发布 25.00h），跳过 `0.5.154`（22.14h）；
+  `dsh-agent-compare` 落在 `3.4.1`（84.5h），跳过 `3.6.1`（23.2h）。所以在线目标不是
+  `dist-tags.latest`，而是「发布满 24 小时的最新版」——否则给出的升级命令当天装不上。
+
+## 一次真实的在线输出
+
+在一个 `--from-default-profile web` 的空 profile 里装了 9 个 npm 上的 dsh 插件后跑
+`plugin-healthcheck --profile <name> --dsh 0.2.2-rc.5 --online`（2026-12-03）：
+`dsh-context@0.90.0` 报 `version-immature`（npm 0.90.1 发布 7.4h，还差 16.6h），
+而不是让它去升一个今天装不到的版本；`dsh-pet@0.4.9` 因为已经发布 18 天，一句话都不说。
 
 ## 装进 DSH
 

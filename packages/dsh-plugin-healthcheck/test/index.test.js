@@ -119,8 +119,59 @@ test('两条只在特定形状下触发的规则，各补一条沉默用例', ()
   } finally { for (const d of [empty, mountsSelf]) rmSync(d, { recursive: true, force: true }) }
 })
 
+// patch 的行尾注释：dsh-pet（下载量 39,830/周）的 patch 写的是
+// `name: 'dsh-pet'   # 模块名：解析到 lib/index.js`。第一版正则要求值后直接换行，
+// 于是把「装得上、跑得起来」的插件判成 patch-empty（error）。
+test('patch 里 name 行带行尾注释，不算 patch-empty', () => {
+  const dir = fixture(base, { 'dist/index.js': 'export default 1\n', 'cordis.patch.yml': "- insert:\n    - id: dsh-thing\n      name: 'dsh-thing'   # 模块名：解析到 lib/index.js\n" })
+  try {
+    assert.deepEqual(inspectPlugin(dir, '0.2.2-rc.5').findings, [])
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+// 一个依赖要跑构建脚本、profile 没批 → pnpm 11 会让之后每一次 `dsh plugin add` 都失败。
+// 这条规则是唯一能提前说出来的地方：失败本身发生在安装那一刻，退出码 1，没别的线索。
+test('builds-blocked：依赖要跑安装脚本而 profile 没批 → warn；批了就沉默', () => {
+  const make = allowBuilds => {
+    const profile = mkdtempSync(join(tmpdir(), 'profile-builds-'))
+    writeFileSync(join(profile, 'pnpm-workspace.yaml'), `packages:\n  - .\n${allowBuilds}`)
+    const plugin = join(profile, 'node_modules', 'dsh-thing')
+    mkdirSync(join(plugin, 'dist'), { recursive: true })
+    writeFileSync(join(plugin, 'package.json'), JSON.stringify({ ...base, dependencies: { 'node-pty': '1.2.0' } }))
+    writeFileSync(join(plugin, 'dist', 'index.js'), '')
+    writeFileSync(join(plugin, 'cordis.patch.yml'), "- insert:\n    - id: dsh-thing\n      name: 'dsh-thing'\n")
+    const dep = join(profile, 'node_modules', 'node-pty')
+    mkdirSync(dep, { recursive: true })
+    writeFileSync(join(dep, 'package.json'), JSON.stringify({ name: 'node-pty', version: '1.2.0', scripts: { postinstall: 'node scripts/post-install.js' } }))
+    return profile
+  }
+  const blocked = make('')
+  const allowed = make("\nallowBuilds:\n  node-pty: true\n")
+  try {
+    const result = inspectProfile(blocked, '0.2.2-rc.5')
+    const finding = result.plugins[0].findings.find(f => f.rule === 'builds-blocked')
+    assert.ok(finding, JSON.stringify(result.plugins[0].findings))
+    assert.match(finding.message, /node-pty/)
+    assert.match(finding.message, /allowBuilds/)
+    assert.ok(!inspectProfile(allowed, '0.2.2-rc.5').plugins[0].findings.some(f => f.rule === 'builds-blocked'))
+  } finally {
+    for (const dir of [blocked, allowed]) rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 // 在线模式：只在 --online 时联网。用 stub fetch 测，不真的打网络。
-test('version-behind：装着旧版、npm 有新版 → warn；最新版则不报', async () => {
+//
+// 2026-12-03 起，在线目标不是 npm 的 latest，而是「发布满 24 小时的最新版」：
+// DSH 0.2.2-rc.5 自带的 pnpm 11.28.5 会拒绝安装 24 小时内发布的新版本
+// （实测跳过 0.5.154@22.14h，落在 0.5.153@25.00h）。拿 latest 当目标，
+// 就会给出一个装不上的升级命令。所以 stub 返回的是整份 packument。
+function packument(latest, times) {
+  const versions = Object.fromEntries(Object.keys(times).map(version => [version, { name: 'x', version }]))
+  return { 'dist-tags': { latest }, versions, time: { created: '2020-01-01T00:00:00.000Z', modified: '2020-01-01T00:00:00.000Z', ...times } }
+}
+const hoursAgo = hours => new Date(Date.now() - hours * 3600_000).toISOString()
+
+test('version-behind：装着旧版、今天装得到新版 → warn；已经是最新则不报', async () => {
   const { inspectProfileOnline } = await import('../src/index.js')
   const profile = mkdtempSync(join(tmpdir(), 'profile-online-'))
   const write = (name, version) => {
@@ -133,9 +184,9 @@ test('version-behind：装着旧版、npm 有新版 → warn；最新版则不�
   write('dsh-old', '1.0.0')
   write('dsh-current', '2.0.0')
   const fetchImpl = async url => {
-    const name = decodeURIComponent(String(url).split('/').slice(-2)[0])
-    if (name === 'dsh-old') return { ok: true, status: 200, json: async () => ({ version: '1.2.0' }) }
-    if (name === 'dsh-current') return { ok: true, status: 200, json: async () => ({ version: '2.0.0' }) }
+    const name = decodeURIComponent(String(url).split('/').slice(-1)[0])
+    if (name === 'dsh-old') return { ok: true, status: 200, json: async () => packument('1.2.0', { '1.0.0': hoursAgo(72), '1.2.0': hoursAgo(48) }) }
+    if (name === 'dsh-current') return { ok: true, status: 200, json: async () => packument('2.0.0', { '2.0.0': hoursAgo(48) }) }
     return { ok: false, status: 404, json: async () => ({}) }
   }
   try {
@@ -143,9 +194,49 @@ test('version-behind：装着旧版、npm 有新版 → warn；最新版则不�
     const behind = result.plugins.find(plugin => plugin.name === 'dsh-old')
     assert.ok(behind.findings.some(f => f.rule === 'version-behind'), JSON.stringify(behind.findings))
     assert.match(behind.findings.find(f => f.rule === 'version-behind').message, /1\.0\.0.*1\.2\.0/)
+    assert.equal(behind.warnings, 1)
     assert.ok(!result.plugins.find(plugin => plugin.name === 'dsh-current').findings.some(f => f.rule === 'version-behind'))
     assert.deepEqual(result.rules.map(row => row.rule).sort(), ['version-behind'])
   } finally { rmSync(profile, { recursive: true, force: true }) }
+})
+
+// 这条规则的整个存在理由：npm 上确实有新版，但 pnpm 今天不装它。
+// 报成 warn 就是一条做不到的升级命令；报成 info 才是「不用忙」。
+test('version-immature：新版还在 24 小时冷却期里 → info，不算警告，也不给升级命令', async () => {
+  const { inspectProfileOnline } = await import('../src/index.js')
+  const profile = mkdtempSync(join(tmpdir(), 'profile-fresh-'))
+  const name = 'dsh-fresh'
+  const dir = join(profile, 'node_modules', name)
+  mkdirSync(join(dir, 'dist'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', main: './dist/index.js', engines: { dsh: '>=0.2.2-rc.1' }, dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+  writeFileSync(join(dir, 'dist', 'index.js'), '')
+  writeFileSync(join(dir, 'cordis.patch.yml'), `- insert:\n    - id: x\n      name: '${name}'\n`)
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => packument('1.1.0', { '1.0.0': hoursAgo(200), '1.1.0': hoursAgo(2) }) })
+  try {
+    const result = await inspectProfileOnline(profile, '0.2.2-rc.5', { fetchImpl })
+    const plugin = result.plugins[0]
+    const info = plugin.findings.find(f => f.rule === 'version-immature')
+    assert.ok(info, JSON.stringify(plugin.findings))
+    assert.equal(info.level, 'info')
+    assert.match(info.message, /1\.1\.0/)
+    assert.match(info.message, /还要等 2[0-9](\.[0-9])?h/)
+    assert.equal(plugin.warnings, 0)
+    assert.equal(result.counts.warnings, 0)
+    assert.ok(!plugin.findings.some(f => f.rule === 'version-behind'))
+  } finally { rmSync(profile, { recursive: true, force: true }) }
+})
+
+// 冷却期过完之后，同一个包必须变成真的 version-behind——否则这条规则只会沉默。
+test('version-immature 的另一半：冷却期过了就改成 warn', async () => {
+  const { installableVersion } = await import('../src/index.js')
+  const times = { '1.0.0': hoursAgo(200), '1.1.0': hoursAgo(25) }
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => packument('1.1.0', times) })
+  const mature = await installableVersion('dsh-fresh', { fetchImpl })
+  assert.equal(mature.version, '1.1.0')
+  const young = await installableVersion('dsh-fresh', { fetchImpl, now: Date.parse(times['1.1.0']) + 4 * 3600_000 })
+  assert.equal(young.version, '1.0.0')
+  assert.equal(young.latest, '1.1.0')
+  assert.equal(young.immature, true)
 })
 
 test('not-published：npm 上没有这个包 → warn（只有 git 源，构建失败就没人能装）', async () => {

@@ -10,7 +10,9 @@
 //   · dsh.bundle.patch 缺失或指向不存在的文件 —— 目录第一号打回理由，也是装不上的根因；
 //   · 入口文件缺失 / 入口是 .ts —— rc.8 之后 Node 拒绝对 node_modules 做类型剥离；
 //   · bin 键与包名不一致 —— `npx <包名>` 会 404；
-//   · 版本落后 registry —— 目录自己的 issue 说列出版本最多滞后 24 小时。
+//   · 版本落后 registry —— 目录自己的 issue 说列出版本最多滞后 24 小时；
+//   · 依赖要跑安装脚本而 profile 没批 —— pnpm 11 会报 ERR_PNPM_IGNORED_BUILDS 并让
+//     之后每一次 `dsh plugin add` 都失败（实测 dsh-bash-terminal-ts 的 node-pty）。
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -31,8 +33,23 @@ export const RULES = [
   'no-main',
   'bin-name-mismatch',
   'version-behind',
+  'version-immature',
+  'builds-blocked',
   'not-published',
 ]
+
+// pnpm 11 自带的「发布冷却期」：刚发出去的版本不装。
+//
+// 这是实测出来的，不是读文档读出来的。DSH 0.2.2-rc.5 自带 pnpm 11.28.5，
+// 在一个空 profile 里 `pnpm add dsh-mobile-plugin` 拿到 0.5.153（发布于 25.00 小时前），
+// 跳过了 0.5.154（22.14h）、0.5.155（13.92h）、0.5.156（9.69h）；
+// `dsh-agent-compare` 同理落在 3.4.1（84.5h），跳过 3.6.1（23.2h）。
+// 两次测量夹住同一个数：24 小时。
+//
+// 后果是「落后于 npm 最新版」这条规则不能拿 dist-tags.latest 当目标——
+// 刚发版的那 24 小时里，没人能通过 `dsh plugin add` 装到最新版，
+// 报出来就是一个装不上、也不用装的升级命令。目标应当是「装得到的那个版本」。
+export const MATURE_HOURS = 24
 
 const TS_ENTRY = /\.(?:ts|tsx|mts|cts)$/
 
@@ -87,7 +104,12 @@ export function inspectPlugin(pkgDir, dshVersion) {
     if (text === null) {
       add('error', 'patch-missing', `dsh.bundle.patch 指向 ${patch}，但安装目录里没有这个文件`)
     } else {
-      const names = [...text.matchAll(/name:\s*['"]?([^'"\n]+?)['"]?\s*$/gm)].map(match => match[1].trim())
+      // 行尾注释要能容忍：dsh-pet 的 patch 写成 `name: 'dsh-pet'   # 模块名：…`，
+      // 第一版的正则要求值后面直接换行，于是把它判成「patch 里没有任何 insert 行」。
+      // 那是本轮最扎心的误报——被误判的是下载量前十里真实装得上的插件。
+      const names = [...text.matchAll(/^\s*(?:-\s*)?name:\s*(.+?)\s*$/gm)]
+        .map(match => match[1].replace(/\s+#.*$/, '').trim().replace(/^['"]|['"]$/g, '').trim())
+        .filter(Boolean)
       const deps = new Set(Object.keys(manifest.dependencies ?? {}))
       if (names.length === 0) add('error', 'patch-empty', `${patch} 里没有任何 insert 行`)
       else if (!names.includes(manifest.name) && !names.some(name => deps.has(name))) {
@@ -121,7 +143,8 @@ export function inspectPlugin(pkgDir, dshVersion) {
   }
 
   const errors = findings.filter(finding => finding.level === 'error').length
-  const order = { error: 0, warn: 1 }
+  const warnings = findings.filter(finding => finding.level === 'warn').length
+  const order = { error: 0, warn: 1, info: 2 }
   findings.sort((a, b) => order[a.level] - order[b.level])
   return {
     ok: errors === 0,
@@ -130,7 +153,7 @@ export function inspectPlugin(pkgDir, dshVersion) {
     hasDshField: Boolean(manifest.dsh),
     findings,
     errors,
-    warnings: findings.length - errors,
+    warnings,
   }
 }
 
@@ -187,6 +210,85 @@ function compareVersions(a, b) {
   return 0
 }
 
+/**
+ * 在线：拿「今天真的装得到」的版本。
+ *
+ * 不是 dist-tags.latest：pnpm 11 的发布冷却期是 24 小时（见 MATURE_HOURS 的实测），
+ * 刚发出去的版本 `dsh plugin add` 根本装不到。所以这里读整份 packument，
+ * 在 `time` 里挑出发布满 MATURE_HOURS 的最新版，和 latest 一起返回：
+ *   - version      装得到的版本（升级命令该指向它）
+ *   - latest       registry 上的 latest
+ *   - latestAgeHours / readyInHours   latest 还要等多久才装得到
+ */
+export async function installableVersion(name, options = {}) {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch
+  const matureHours = options.matureHours ?? MATURE_HOURS
+  const now = options.now ?? Date.now()
+  if (typeof fetchImpl !== 'function') return { status: 'unavailable' }
+  let body
+  try {
+    const response = await fetchImpl(`https://registry.npmjs.org/${encodeURIComponent(name)}`, {
+      headers: { accept: 'application/json' },
+    })
+    if (response.status === 404) return { status: 'not-published' }
+    if (!response.ok) return { status: 'unavailable', code: response.status }
+    body = await response.json()
+  } catch (error) {
+    return { status: 'unavailable', error: String(error.message ?? error).slice(0, 60) }
+  }
+  const latest = body?.['dist-tags']?.latest ?? null
+  const time = body?.time ?? {}
+  const cutoff = now - matureHours * 3600_000
+  let mature = null
+  for (const [version, published] of Object.entries(time)) {
+    if (version === 'created' || version === 'modified') continue
+    if (!body?.versions?.[version]) continue
+    const stamp = Date.parse(published)
+    if (Number.isNaN(stamp) || stamp > cutoff) continue
+    if (mature === null || compareVersions(version, mature) > 0) mature = version
+  }
+  const latestStamp = latest ? Date.parse(time[latest] ?? '') : Number.NaN
+  const latestAgeHours = Number.isNaN(latestStamp) ? null : Math.round((now - latestStamp) / 36_000) / 100
+  const readyInHours = latestAgeHours === null ? null : Math.max(0, Math.round((matureHours - latestAgeHours) * 10) / 10)
+  if (!mature) {
+    // 一个满 24 小时的版本都没有：只能把 latest 当目标，并在消息里说清楚。
+    return { status: 'ok', version: latest, latest, latestAgeHours, readyInHours, immature: true }
+  }
+  return { status: 'ok', version: mature, latest, latestAgeHours, readyInHours, immature: latest !== null && latest !== mature }
+}
+
+// 需要跑安装脚本的依赖：有 preinstall/install/postinstall，或者带 binding.gyp。
+// pnpm 11 默认不跑它们（供应链安全），并且**不是跳过就完**：它让整个安装以
+// ERR_PNPM_IGNORED_BUILDS 退出。实测过一次就懂了：装 dsh-bash-terminal-ts 失败之后，
+// 同一个 profile 里连装 dsh-pet 都失败，十条全挂——用户看到的是「什么都装不上了」。
+const BUILD_SCRIPT = /^(preinstall|install|postinstall)$/
+
+function buildsRequired(pkgDir) {
+  let manifest
+  try { manifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')) } catch { return false }
+  const scripts = manifest.scripts ?? {}
+  if (Object.keys(scripts).some(name => BUILD_SCRIPT.test(name))) return true
+  return manifest.gypfile === true
+}
+
+// profile 的 pnpm-workspace.yaml 里 allowBuilds 的键才算批准（pnpm 11 把
+// onlyBuiltDependencies 换成了 allowBuilds；实测旧键写了等于没写）。
+export function allowedBuilds(profileDir) {
+  let text
+  try { text = readFileSync(join(profileDir, 'pnpm-workspace.yaml'), 'utf8') } catch { return new Set() }
+  const lines = text.split('\n')
+  const start = lines.findIndex(line => /^allowBuilds:\s*$/.test(line))
+  if (start < 0) return new Set()
+  const allowed = new Set()
+  for (const line of lines.slice(start + 1)) {
+    if (!line.trim()) continue
+    if (!/^\s+/.test(line)) break
+    const match = line.match(/^\s+['"]?([^'":\s]+)['"]?\s*:\s*(.+?)\s*$/)
+    if (match && !/^false$/i.test(match[2])) allowed.add(match[1])
+  }
+  return allowed
+}
+
 /** 体检一个 profile。 */
 export function inspectProfile(profileDir, dshVersion) {
   const plugins = []
@@ -194,6 +296,20 @@ export function inspectProfile(profileDir, dshVersion) {
     const result = inspectPlugin(entry.dir, dshVersion)
     plugins.push({ ...entry, ...result })
   }
+  // 谁会把整个 profile 的安装拖垮：直接依赖里有需要跑构建脚本、而 profile 没批的。
+  const allowed = allowedBuilds(profileDir)
+  for (const plugin of plugins) {
+    let manifest
+    try { manifest = JSON.parse(readFileSync(join(profileDir, 'node_modules', plugin.name ?? '', 'package.json'), 'utf8')) } catch { continue }
+    const blocked = Object.keys(manifest.dependencies ?? {}).filter(dep => !allowed.has(dep) && buildsRequired(join(profileDir, 'node_modules', dep)))
+    if (blocked.length > 0) {
+      for (const dep of blocked) {
+        plugin.findings.push({ level: 'warn', rule: 'builds-blocked', line: 0, message: `依赖 ${dep} 要跑安装脚本，pnpm 11 默认不跑——这个 profile 里每一次 \`dsh plugin add\` 都会以 ERR_PNPM_IGNORED_BUILDS 失败（不只是装它）。修：在 ${join(profileDir, 'pnpm-workspace.yaml')} 里加 allowBuilds: { ${dep}: true }` })
+        plugin.warnings += 1
+      }
+    }
+  }
+
   const broken = plugins.filter(plugin => plugin.errors > 0)
   const rules = new Map()
   for (const plugin of plugins) for (const finding of plugin.findings) rules.set(finding.rule, (rules.get(finding.rule) ?? 0) + 1)
@@ -207,19 +323,30 @@ export function inspectProfile(profileDir, dshVersion) {
   }
 }
 
-/** 在线体检：先跑离线规则，再补一条「落后于 npm 最新版」。 */
+/**
+ * 在线体检：先跑离线规则，再补「落后于装得到的版本」与「npm 上已发但今天还装不到」。
+ *
+ * 两件事分开报，因为要做的事不同：
+ *   version-behind   装得到的版本更新 → warn，附一条能成功的升级命令
+ *   version-immature registry 上更新，但还在 pnpm 的 24 小时冷却期里 → info，
+ *                    没得做也不该做（等人升级的界面里出现一条做不到的升级建议，
+ *                    就是让人去查半天「为什么装完还是旧版」）
+ */
 export async function inspectProfileOnline(profileDir, dshVersion, options = {}) {
   const result = inspectProfile(profileDir, dshVersion)
-  const fetchImpl = options.fetchImpl ?? globalThis.fetch
   for (const plugin of result.plugins) {
     if (!plugin.name) continue
-    const latest = await latestVersion(plugin.name, fetchImpl)
-    if (latest.status === 'ok' && plugin.version && compareVersions(plugin.version, latest.version) < 0) {
-      plugin.findings.push({ level: 'warn', rule: 'version-behind', line: 0, message: `装着 ${plugin.version}，npm 上是 ${latest.version}——升级：dsh plugin --profile <name> add ${plugin.name}@${latest.version}` })
-      plugin.warnings += 1
-    } else if (latest.status === 'not-published') {
+    const info = await installableVersion(plugin.name, options)
+    if (info.status === 'not-published') {
       plugin.findings.push({ level: 'warn', rule: 'not-published', line: 0, message: 'npm 上没有这个包——它只能从 git 源安装，构建失败时就没人能装' })
       plugin.warnings += 1
+    } else if (info.status === 'ok' && plugin.version) {
+      if (compareVersions(plugin.version, info.version) < 0) {
+        plugin.findings.push({ level: 'warn', rule: 'version-behind', line: 0, message: `装着 ${plugin.version}，今天装得到 ${info.version}——升级：dsh plugin --profile <name> add ${plugin.name}@${info.version}` })
+        plugin.warnings += 1
+      } else if (info.immature && info.latest && compareVersions(info.version, info.latest) < 0) {
+        plugin.findings.push({ level: 'info', rule: 'version-immature', line: 0, message: `npm 上 ${info.latest} 发布于 ${info.latestAgeHours}h 前，pnpm 只装发布满 ${MATURE_HOURS} 小时的版本，还要等 ${info.readyInHours}h——现在装不到，不用忙` })
+      }
     }
   }
   const rules = new Map()

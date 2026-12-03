@@ -38,7 +38,9 @@ try {
       process.stdout.write(`${result.profile.split('/').pop()}: ${result.counts.plugins} 个插件，${result.counts.broken} 个会挂\n`)
       for (const plugin of result.plugins) {
         for (const finding of plugin.findings) {
-          process.stdout.write(`  ${finding.level === 'error' ? 'error' : 'warn '} ${plugin.name}@${plugin.version}  ${finding.rule}  ${finding.message}\n`)
+          // info 也要打出来：它是「npm 上有新版但今天装不到」的唯一可见出口。
+          const label = { error: 'error', warn: 'warn ', info: 'info ' }[finding.level] ?? 'warn '
+          process.stdout.write(`  ${label} ${plugin.name}@${plugin.version}  ${finding.rule}  ${finding.message}\n`)
         }
       }
     }

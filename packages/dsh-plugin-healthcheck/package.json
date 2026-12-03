@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-healthcheck",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "description": "Health-check the plugins installed in a DSH profile: which declare an engines.dsh range that excludes the running DSH, which cannot install (missing dsh.bundle.patch, patch file or entry), which ship a TypeScript entry that rc.8+ refuses to strip, which have a bin key that breaks `npx <package>`, and — with --online — which fall behind their npm release or exist only as a git source. Offline by default; a DSH plugin itself, not a standalone CLI.",
   "type": "module",
   "main": "./src/index.js",
@@ -48,7 +48,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zjukop3/dsh-vertical-kit.git",
-    "directory": "packages/dsh-plugin-doctor"
+    "directory": "packages/dsh-plugin-healthcheck"
   },
   "dependencies": {
     "semver": "^7.7.1"

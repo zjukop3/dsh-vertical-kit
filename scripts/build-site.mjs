@@ -82,6 +82,7 @@ function home() {
 <p>Agent 已经产出结果、有人准备接手的那一刻，每个检查各自决定一件事：这份文件是否交代了它该交代的东西。${CHECKS.length} 个检查覆盖二十种交付物——合同、发票、商品信息、会议纪要、简历、周报、发布说明、缺陷报告、接口文档、测试报告、提交信息、PR 描述、需求文档、架构决策、Dockerfile、.env 示例、LICENSE、事故复盘、运维手册、上手指南。每个都是单个命令，从文件本身判定，不调用模型。</p>
 <table><tr><th>检查清单</th><th>npm 包</th><th>搜索名词</th><th>它决定什么</th></tr>${rows}</table>
 <p><a href="${ORIGIN}/plugin-healthcheck/">插件体检：这个 profile 里哪些插件会在下次 DSH 升级时挂 →</a></p>
+<p><a href="./compat/">40 个最常被装的插件在 0.2.2-rc.5 上：装得上吗、起来了吗、装到的是哪一版 →</a></p>
 <p><a href="./defects/">${LEDGER.total} 个检测器缺陷（每条带复现输入）→</a></p>\n<p><a href="./corpus/">这 ${CHECKS.length} 个检查的语料状况（哪些真有真实文件跑过）→</a></p>
 <p><a href="./compare/">全部 ${CHECKS.length} 个检查一览 →</a>（按文件类型选：合同/发票/纪要/简历/Dockerfile/LICENSE…）</p>
 <p><a href="${esc(`${ORIGIN}/document-check/`)}">一条工具，${CHECKS.length + 4} 个检查 →</a>（<code>dsh-document-check</code>：让 agent 在交付前自己查，不用人记得去 POST）</p>
@@ -157,10 +158,12 @@ function healthPage() {
     ['ts-entry', 'error', '入口是 TypeScript 源码——rc.8 起 Node 拒绝对 node_modules 做类型剥离'],
     ['no-main', 'warn', '既没有 main 也没有 exports——DSH 找不到入口'],
     ['bin-name-mismatch', 'warn', 'bin 的键不是包名——`npx <包名>` 会 404'],
-    ['version-behind', 'warn', '落后于 npm 最新版（`--online`），附升级命令'],
+    ['version-behind', 'warn', '落后于今天装得到的版本（`--online`），附升级命令'],
+    ['version-immature', 'info', 'npm 上有新版，但还在 pnpm 的 24 小时冷却期里（`--online`）'],
+    ['builds-blocked', 'warn', '依赖要跑安装脚本而 profile 没批——之后每一次 `dsh plugin add` 都会失败'],
     ['not-published', 'warn', 'npm 上没有这个包，只能从 git 源装（`--online`）'],
   ]
-  const rows = rules.map(([rule, level, note]) => `<tr><td><code>${esc(rule)}</code></td><td>${level === 'error' ? '<strong>error</strong>' : 'warn'}</td><td>${esc(note)}</td></tr>`).join('')
+  const rows = rules.map(([rule, level, note]) => `<tr><td><code>${esc(rule)}</code></td><td>${level === 'error' ? '<strong>error</strong>' : esc(level)}</td><td>${esc(note)}</td></tr>`).join('')
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>插件体检：这个 profile 里哪些插件会在下次 DSH 升级时挂 · dsh-vertical-kit</title><meta name="description" content="dsh-plugin-healthcheck 扫一个 DSH profile 里装着的插件，一条命令回答四件事：谁声明的 DSH 范围不包含当前版本、谁根本装不上、谁发了 TypeScript 入口、谁的 bin 键让 npx 404。默认离线。"><meta name="robots" content="index,follow"><link rel="canonical" href="${esc(`${ORIGIN}/plugin-healthcheck/`)}"><style>${styles}</style></head><body><main>
 <p class="eyebrow">DSH VERTICAL KIT · 本机诊断</p>
@@ -352,7 +355,7 @@ await mkdir(resolve(root, 'site', TOOL.slug), { recursive: true })
 await writeFile(resolve(root, 'site', TOOL.slug, 'index.html'), toolPage())
 await mkdir(resolve(root, 'site', 'defects'), { recursive: true })
 await writeFile(resolve(root, 'site', 'defects', 'index.html'), defectsPage())
-const urls = [`${ORIGIN}/`, `${ORIGIN}/document-check/`, `${ORIGIN}/plugin-healthcheck/`, `${ORIGIN}/compare/`, `${ORIGIN}/corpus/`, `${ORIGIN}/defects/`, ...CHECKS.map(check => `${ORIGIN}/${check.slug}/`)]
+const urls = [`${ORIGIN}/`, `${ORIGIN}/document-check/`, `${ORIGIN}/plugin-healthcheck/`, `${ORIGIN}/compat/`, `${ORIGIN}/compare/`, `${ORIGIN}/corpus/`, `${ORIGIN}/defects/`, ...CHECKS.map(check => `${ORIGIN}/${check.slug}/`)]
 await writeFile(resolve(root, 'site/robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`)
 if (indexNow) await writeFile(resolve(root, `site/${indexNow.key}.txt`), `${indexNow.key}\n`)
 await writeFile(resolve(root, 'site/sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(loc => `  <url><loc>${esc(loc)}</loc></url>`).join('\n')}\n</urlset>\n`)
