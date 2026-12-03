@@ -36,6 +36,8 @@
 | [dsh-context#287](https://github.com/bowenliang123/dsh-context/issues/287) | 源码树没有 `lib/`，`main` 却指向它 → 从源码装必然没有入口。附本机实测的完整修法（构建 1.8s、装包 837ms、启动 401） | open |
 | [dsh-noema#5](https://github.com/ZSeven-W/dsh-noema/issues/5) | 同一类：`main` 指向未提交的构建产物 | open |
 | [awesome-dsh-plugin#2582 评论](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/issues/2582) | 在 27 条评论的兼容性线程里给出 12 个坏插件中的 4 个的静态分类，并指出 `dsh-desktop` 其实是 Electron 应用（`dsh: {}`），不该混进「启动崩溃」 | 已发 |
+| [dsh-context#287 更正](https://github.com/bowenliang123/dsh-context/issues/287) | 我的前提错了：作者回「not installable from source, by design」。已公开更正并实测 npm 路径装得上、起得来 | 已被作者关闭，我更正 |
+| [awesome-dsh-plugin#2582 第二条评论](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/issues/2582) | 带表格的更正：12 个里 6 个 npm 已发布，逐个装进干净 profile 全部起得来；另外 6 个只有 git 源，四类根因才适用 | 已发 |
 
 ## 观察到的竞争
 
