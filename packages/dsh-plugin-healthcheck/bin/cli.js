@@ -3,7 +3,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
-import { inspectProfile } from '../src/index.js'
+import { inspectProfile, inspectProfileOnline } from '../src/index.js'
 
 const argv = process.argv.slice(2)
 const flag = name => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined }
@@ -14,7 +14,7 @@ const dshVersion = flag('--dsh') || process.env.DSH_VERSION || null
 const target = dshVersion || '0.0.0-unknown'
 
 if (argv.includes('--help') || argv.includes('-h')) {
-  process.stdout.write('usage: plugin-healthcheck [--profile <name>|--all] [--dsh <version>] [--json]\n')
+  process.stdout.write('usage: plugin-healthcheck [--profile <name>|--all] [--dsh <version>] [--online] [--json]\n')
   process.exit(0)
 }
 
@@ -24,7 +24,13 @@ try {
   else if (existsSync(profilesRoot)) profiles = readdirSync(profilesRoot).map(name => join(profilesRoot, name)).filter(dir => existsSync(join(dir, 'node_modules')))
   else profiles = []
 
-  const results = profiles.map(profile => inspectProfile(profile, target)).filter(result => result.counts.plugins > 0)
+  // --online 才联网：默认离线，因为「升级后哪几个会挂」这个问题不该被网络左右的。
+  const run = argv.includes('--online') ? inspectProfileOnline : inspectProfile
+  const results = []
+  for (const profile of profiles) {
+    const result = await run(profile, target)
+    if (result.counts.plugins > 0) results.push(result)
+  }
   if (argv.includes('--json')) {
     process.stdout.write(`${JSON.stringify(results, null, 2)}\n`)
   } else {

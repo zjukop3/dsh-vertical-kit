@@ -118,3 +118,65 @@ test('两条只在特定形状下触发的规则，各补一条沉默用例', ()
     assert.ok(!inspectPlugin(mountsSelf, '0.2.2-rc.5').findings.some(f => f.rule === 'patch-empty'))
   } finally { for (const d of [empty, mountsSelf]) rmSync(d, { recursive: true, force: true }) }
 })
+
+// 在线模式：只在 --online 时联网。用 stub fetch 测，不真的打网络。
+test('version-behind：装着旧版、npm 有新版 → warn；最新版则不报', async () => {
+  const { inspectProfileOnline } = await import('../src/index.js')
+  const profile = mkdtempSync(join(tmpdir(), 'profile-online-'))
+  const write = (name, version) => {
+    const dir = join(profile, 'node_modules', name)
+    mkdirSync(join(dir, 'dist'), { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, main: './dist/index.js', engines: { dsh: '>=0.2.2-rc.1 <0.3.0-0' }, dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+    writeFileSync(join(dir, 'dist', 'index.js'), '')
+    writeFileSync(join(dir, 'cordis.patch.yml'), `- insert:\n    - id: x\n      name: '${name}'\n`)
+  }
+  write('dsh-old', '1.0.0')
+  write('dsh-current', '2.0.0')
+  const fetchImpl = async url => {
+    const name = decodeURIComponent(String(url).split('/').slice(-2)[0])
+    if (name === 'dsh-old') return { ok: true, status: 200, json: async () => ({ version: '1.2.0' }) }
+    if (name === 'dsh-current') return { ok: true, status: 200, json: async () => ({ version: '2.0.0' }) }
+    return { ok: false, status: 404, json: async () => ({}) }
+  }
+  try {
+    const result = await inspectProfileOnline(profile, '0.2.2-rc.5', { fetchImpl })
+    const behind = result.plugins.find(plugin => plugin.name === 'dsh-old')
+    assert.ok(behind.findings.some(f => f.rule === 'version-behind'), JSON.stringify(behind.findings))
+    assert.match(behind.findings.find(f => f.rule === 'version-behind').message, /1\.0\.0.*1\.2\.0/)
+    assert.ok(!result.plugins.find(plugin => plugin.name === 'dsh-current').findings.some(f => f.rule === 'version-behind'))
+    assert.deepEqual(result.rules.map(row => row.rule).sort(), ['version-behind'])
+  } finally { rmSync(profile, { recursive: true, force: true }) }
+})
+
+test('not-published：npm 上没有这个包 → warn（只有 git 源，构建失败就没人能装）', async () => {
+  const { inspectProfileOnline } = await import('../src/index.js')
+  const profile = mkdtempSync(join(tmpdir(), 'profile-online2-'))
+  try {
+    const dir = join(profile, 'node_modules', 'dsh-git-only')
+    mkdirSync(join(dir, 'dist'), { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'dsh-git-only', version: '1.0.0', main: './dist/index.js', engines: { dsh: '>=0.2.2-rc.1' }, dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+    writeFileSync(join(dir, 'dist', 'index.js'), '')
+    writeFileSync(join(dir, 'cordis.patch.yml'), "- insert:\n    - id: x\n      name: 'dsh-git-only'\n")
+    const result = await inspectProfileOnline(profile, '0.2.2-rc.5', { fetchImpl: async () => ({ ok: false, status: 404, json: async () => ({}) }) })
+    assert.ok(result.plugins[0].findings.some(f => f.rule === 'not-published'))
+  } finally { rmSync(profile, { recursive: true, force: true }) }
+})
+
+test('离线模式不联网：fetch 抛错也不影响结果', async () => {
+  const { inspectProfile } = await import('../src/index.js')
+  const profile = mkdtempSync(join(tmpdir(), 'profile-offline-'))
+  const original = globalThis.fetch
+  globalThis.fetch = async () => { throw new Error('network should not be touched') }
+  try {
+    const dir = join(profile, 'node_modules', 'dsh-a')
+    mkdirSync(join(dir, 'dist'), { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'dsh-a', version: '1.0.0', main: './dist/index.js', engines: { dsh: '>=0.2.2-rc.1' }, dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+    writeFileSync(join(dir, 'dist', 'index.js'), '')
+    writeFileSync(join(dir, 'cordis.patch.yml'), "- insert:\n    - id: x\n      name: 'dsh-a'\n")
+    const result = inspectProfile(profile, '0.2.2-rc.5')
+    assert.deepEqual(result.plugins[0].findings, [])
+  } finally {
+    globalThis.fetch = original
+    rmSync(profile, { recursive: true, force: true })
+  }
+})

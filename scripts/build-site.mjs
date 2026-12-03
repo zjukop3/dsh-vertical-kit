@@ -157,6 +157,8 @@ function healthPage() {
     ['ts-entry', 'error', '入口是 TypeScript 源码——rc.8 起 Node 拒绝对 node_modules 做类型剥离'],
     ['no-main', 'warn', '既没有 main 也没有 exports——DSH 找不到入口'],
     ['bin-name-mismatch', 'warn', 'bin 的键不是包名——`npx <包名>` 会 404'],
+    ['version-behind', 'warn', '落后于 npm 最新版（`--online`），附升级命令'],
+    ['not-published', 'warn', 'npm 上没有这个包，只能从 git 源装（`--online`）'],
   ]
   const rows = rules.map(([rule, level, note]) => `<tr><td><code>${esc(rule)}</code></td><td>${level === 'error' ? '<strong>error</strong>' : 'warn'}</td><td>${esc(note)}</td></tr>`).join('')
   return `<!doctype html>
@@ -165,7 +167,8 @@ function healthPage() {
 <h1>哪些插件会在下次升级时挂</h1>
 <p>它读的是<strong>本机真实状态</strong>：一个 profile 的 <code>node_modules</code> 里装着的插件，逐个体检。生态里被装起来的工具都在「每天会打开一次」的位置——升级完 DSH 插件挂了、某个插件装不上，这两个时刻人一定会找工具，而只有本机能回答「我这台机器上哪几个会挂」。</p>
 <pre><code>npx dsh-plugin-healthcheck --dsh 0.2.2-rc.5
-npx dsh-plugin-healthcheck --profile desktop --dsh 0.2.2-rc.5 --json</code></pre>
+npx dsh-plugin-healthcheck --profile desktop --dsh 0.2.2-rc.5 --json
+npx dsh-plugin-healthcheck --online                    # 额外查 npm 最新版</code></pre>
 <p>装进 DSH 之后，同一个诊断也是一条 agent 工具 <code>plugin_healthcheck</code>：</p>
 <pre><code>dsh plugin --profile &lt;profile&gt; add ${HEALTH.pkg}</code></pre>
 <h2>它会报什么</h2>

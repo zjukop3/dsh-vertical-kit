@@ -30,6 +30,8 @@ export const RULES = [
   'ts-entry',
   'no-main',
   'bin-name-mismatch',
+  'version-behind',
+  'not-published',
 ]
 
 const TS_ENTRY = /\.(?:ts|tsx|mts|cts)$/
@@ -157,6 +159,34 @@ export function pluginDirs(profileDir) {
   return out.sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** 在线：拿 npm 上的最新版。只在 --online 时调用，默认离线。 */
+export async function latestVersion(name, fetchImpl = globalThis.fetch) {
+  if (typeof fetchImpl !== 'function') return { status: 'unavailable' }
+  try {
+    const response = await fetchImpl(`https://registry.npmjs.org/${encodeURIComponent(name)}/latest`, {
+      headers: { accept: 'application/json' },
+    })
+    if (response.status === 404) return { status: 'not-published' }
+    if (!response.ok) return { status: 'unavailable', code: response.status }
+    const body = await response.json()
+    return { status: 'ok', version: body.version }
+  } catch (error) {
+    return { status: 'unavailable', error: String(error.message ?? error).slice(0, 60) }
+  }
+}
+
+// 版本落后：目录自己的 issue 说列出版本最多滞后 24 小时，那是同类问题的另一面。
+// 只在 --online 时跑；离线时一个字都不多说。
+function compareVersions(a, b) {
+  const pa = String(a).split(/[.+-]/), pb = String(b).split(/[.+-]/)
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const x = Number(pa[i]), y = Number(pb[i])
+    if (!Number.isNaN(x) && !Number.isNaN(y) && x !== y) return x - y
+    if (Number.isNaN(x) || Number.isNaN(y)) { const s = String(pa[i] ?? '0'), t = String(pb[i] ?? '0'); if (s !== t) return s < t ? -1 : 1 }
+  }
+  return 0
+}
+
 /** 体检一个 profile。 */
 export function inspectProfile(profileDir, dshVersion) {
   const plugins = []
@@ -175,6 +205,28 @@ export function inspectProfile(profileDir, dshVersion) {
     rules: [...rules].sort((a, b) => b[1] - a[1]).map(([rule, count]) => ({ rule, count })),
     ok: broken.length === 0,
   }
+}
+
+/** 在线体检：先跑离线规则，再补一条「落后于 npm 最新版」。 */
+export async function inspectProfileOnline(profileDir, dshVersion, options = {}) {
+  const result = inspectProfile(profileDir, dshVersion)
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch
+  for (const plugin of result.plugins) {
+    if (!plugin.name) continue
+    const latest = await latestVersion(plugin.name, fetchImpl)
+    if (latest.status === 'ok' && plugin.version && compareVersions(plugin.version, latest.version) < 0) {
+      plugin.findings.push({ level: 'warn', rule: 'version-behind', line: 0, message: `装着 ${plugin.version}，npm 上是 ${latest.version}——升级：dsh plugin --profile <name> add ${plugin.name}@${latest.version}` })
+      plugin.warnings += 1
+    } else if (latest.status === 'not-published') {
+      plugin.findings.push({ level: 'warn', rule: 'not-published', line: 0, message: 'npm 上没有这个包——它只能从 git 源安装，构建失败时就没人能装' })
+      plugin.warnings += 1
+    }
+  }
+  const rules = new Map()
+  for (const plugin of result.plugins) for (const finding of plugin.findings) rules.set(finding.rule, (rules.get(finding.rule) ?? 0) + 1)
+  result.rules = [...rules].sort((a, b) => b[1] - a[1]).map(([rule, count]) => ({ rule, count }))
+  result.counts.warnings = result.plugins.reduce((sum, plugin) => sum + plugin.warnings, 0)
+  return result
 }
 
 // 只有 CLI 与库，不注册路由。

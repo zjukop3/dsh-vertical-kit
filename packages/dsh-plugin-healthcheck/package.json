@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-healthcheck",
-  "version": "0.1.0",
-  "description": "Health-check the plugins installed in a DSH profile: which declare an engines.dsh range that excludes the running DSH, which cannot install (missing dsh.bundle.patch, patch file or entry), which ship a TypeScript entry that rc.8+ refuses to strip, and which have a bin key that breaks `npx <package>`. A DSH plugin itself — installs with dsh plugin add and adds an agent tool — not a standalone CLI. Offline.",
+  "version": "0.2.0",
+  "description": "Health-check the plugins installed in a DSH profile: which declare an engines.dsh range that excludes the running DSH, which cannot install (missing dsh.bundle.patch, patch file or entry), which ship a TypeScript entry that rc.8+ refuses to strip, which have a bin key that breaks `npx <package>`, and — with --online — which fall behind their npm release or exist only as a git source. Offline by default; a DSH plugin itself, not a standalone CLI.",
   "type": "module",
   "main": "./src/index.js",
   "exports": {
