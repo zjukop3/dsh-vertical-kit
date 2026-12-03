@@ -4,6 +4,34 @@
 起因是目录里那个 27 条评论的兼容性 issue（awesome-dsh-plugin#2582）：22 个最高星插件里
 12 个在 rc.8 上装不上/起不来，10 个正常。
 
+## 动手之前先问一句：这个插件是「从 npm 装」还是「从源码装」
+
+这一步我之前跳过了，代价是给一个作者提了一个基于错误前提的 issue，被他用一句
+「This is not an installable plugin from source code, by design」当面驳回。
+
+**目录的安装命令来自 npm，不是 git。** 条目里只有 `url`（仓库地址），但站点与市场会按
+包自己 `package.json` 的 `repository` 字段把仓库映射到 npm 包名——所以用户看到的是
+`dsh plugin add <包名>`，这条路径**不需要构建**。
+
+2026-12-03 实测（DSH 0.2.2-rc.5，每个插件一个干净 web profile，`GET /` 返回 401 视为起来）：
+
+| 插件 | npm 包 | 装 | 起 |
+|---|---|---|---|
+| bowenliang123/dsh-context | `dsh-context@0.90.1` | 10.4s | ✅ |
+| Ikalus1988/MisakaNet | `misakanet@3.24.0` | 1.6s | ✅ |
+| shaobeichen/dsh-pocket | `dsh-pocket@2.13.2` | 3.0s | ✅ |
+| d-dev0101/open-sea-skin | `open-sea-skin@1.2.7` | 1.1s | ✅ |
+| omdsh-dev/dsh-mnemon | `dsh-mnemon@0.5.59` | 2.6s | ✅ |
+| elysia395/dsh-wallpaper-engine | `dsh-plugin-wallpaper-engine@1.5.1` | 8.4s | ✅ |
+
+下面四类根因，全都只在**从源码装**时出现。报「某插件坏了」之前，先用这条命令确认它到底走哪条路：
+
+```sh
+curl -s https://registry.npmjs.org/<包名>/latest | jq '{name, version, repo: .repository, engines: .engines}'
+```
+
+仓库字段指回该仓库 → 用户装的是 npm 包 → 源码树里有没有 `lib/` 与用户无关。
+
 ## 一句话结论
 
 **「装不上」几乎总是三件事之一：构建产物没提交、构建脚本被 pnpm 11 的 allowBuilds 拦、
