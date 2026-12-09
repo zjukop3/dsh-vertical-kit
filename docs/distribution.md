@@ -51,3 +51,25 @@
 - 没有任何外部 issue 或 PR 提到过这些包（采用率 0，2026-11-24）。
 - npm 上周下载 14,668 次，时间序列证明是自动化流量（发布当天起爆、之后每天 30–60），不是人。
 - 自上而下投放（往 6 个目录批量提交 35 个条目）没做，也不打算做：那是噪音，不是影响力。
+
+## 2026-12-03：一次真实的安装探测，和它改掉的两条规则
+
+40 个按周下载量取的前 40 个 npm `dsh` 包，逐个装进 `--from-default-profile web` 建的空 profile，
+再启动一次。数据在 `docs/compat/rc5-install-probe-2026-12-03.json`，页面 `/compat/`。
+
+- **39/40 装得上也起得来**；唯一装不上的是 `dsh-bash-terminal-ts`（`node-pty` 的 postinstall 被 pnpm 11 拦下）。
+- **一次 `ERR_PNPM_IGNORED_BUILDS` 会卡死整个 profile**：同一 profile 内接着装 10 个无关包，10/10 失败；
+  那 10 个在全新 profile 里 10/10 成功。修法是 profile 的 `pnpm-workspace.yaml` 里 `allowBuilds`。
+- **装到的版本不会是 npm 的 latest**：22 个装到的不是 latest，22 个全部落在 24 小时冷却期里，真落后 0 个。
+- 我自己刚发的三个版本也装不到（默认路径落到 43 小时前那一版）——作者和用户撞的是同一堵墙。
+
+规则因此改了：`version-behind` 的目标从 `dist-tags.latest` 改成「发布满 24 小时的最新版」，
+新增 `version-immature`（info，只说还要等多久）与 `builds-blocked`；顺带修掉 `patch-empty`
+对行尾注释的误报（`dsh-pet`，39,830 次/周）。
+
+| 位置 | 内容 | 状态 |
+|---|---|---|
+| [awesome-dsh-plugin#21964](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21964) | `contributing.md` 加 8 行：发版后 24 小时内装不到自己的版本；原生依赖会卡死整个 profile | CI 通过（check + Submission gate），待合 |
+| [awesome-dsh-plugin#21970](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/21970) | 收录 `dsh-plugin-healthcheck`（36 个条目里此前没有它） | CI 通过，待合 |
+| [awesome-dsh-plugin#2582 第三条评论](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/issues/2582) | 把这次测量接回这条 27 条评论的线程：39/40 可用；「N 个装不上」可能是 1 个根因 + N−1 个受害者 | 已发 |
+| npm `dsh-plugin-healthcheck@0.3.1` | 16 条规则，281/281 条双向测试 | 已发 |

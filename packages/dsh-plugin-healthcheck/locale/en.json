@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Plugin healthcheck — what in this profile will break on the next DSH version",
-    "description": "Scans the plugins installed in a DSH profile and answers four questions in one command: which ones declare an engines.dsh range that excludes the version you run, which cannot install at all (no dsh.bundle.patch, missing patch file, missing entry), which ship a TypeScript entry that rc.8+ refuses to strip inside node_modules, and which fall behind their npm release. Offline by default."
+    "description": "Answers which plugins in an installed DSH profile will fail at the next upgrade, reading only this machine: an engines.dsh range that excludes the version you run, a missing dsh.bundle.patch or patch file (the reason `dsh plugin add` fails), a TypeScript entry that rc.8+ refuses to strip, a bin key that makes `npx` 404, and a dependency whose build script pnpm 11 will not run — that one blocks every later install in the same profile, not only its own. With --online it compares against the newest version that is actually installable today, because pnpm holds back releases younger than 24 hours. Offline by default; exit 0/1/2."
   }
 }

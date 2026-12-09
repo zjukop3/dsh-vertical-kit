@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "插件体检——这个 profile 里哪些插件会在下次 DSH 升级时挂",
-    "description": "扫一个 DSH profile 里装着的插件，一条命令回答四个问题：谁声明的 engines.dsh 范围不包含你在跑的版本；谁根本装不上（没有 dsh.bundle.patch、patch 文件缺失、入口缺失）；谁把 TypeScript 入口直接发了出来（rc.8 起 Node 拒绝对 node_modules 做类型剥离）；谁落后于 npm 上的发布版本。默认不联网。"
+    "description": "回答「这台机器上哪些插件会在下次 DSH 升级时挂」，只读本机：engines.dsh 范围不含当前版本、缺 dsh.bundle.patch 或 patch 文件（`dsh plugin add` 装不上的根因）、入口是 rc.8 起被 Node 拒绝的 TypeScript、让 `npx` 404 的 bin 键、以及那个构建脚本不被 pnpm 11 执行的依赖——它会卡住同一 profile 之后每一次安装，而不只是它自己。加 --online 时对比的是今天真的装得到的版本，因为 pnpm 会压住发布不满 24 小时的版本。默认离线，退出码 0/1/2。"
   }
 }
