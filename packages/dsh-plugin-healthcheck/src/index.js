@@ -385,6 +385,35 @@ export function toolSpec(defaults = {}) {
         description: `The DSH version to judge compatibility against, e.g. ${defaults.dshVersion ?? '0.2.2-rc.5'}. Without it, only installability is checked.`,
       },
     },
+    // 0.3.0 起每个工具必须声明 output { schema, render }：缺了 register() 抛
+    // TypeError("tool \"x\" must declare output ...")，插件装上、工具却不注册。
+    // 0.3.0-rc.3 上实测过：入口激活失败只有一行 warning，不看你自己的启动日志根本不会发现。
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          dshVersion: { type: 'string' },
+          ok: { type: 'boolean' },
+          note: { type: 'string' },
+          profiles: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                profile: { type: 'string' },
+                plugins: { type: 'number' },
+                broken: { type: 'number' },
+                findings: { type: 'array', items: { type: 'object', properties: { plugin: { type: 'string' }, rule: { type: 'string' }, level: { type: 'string' }, message: { type: 'string' } } } },
+              },
+              required: ['profile'],
+            },
+          },
+        },
+        required: ['dshVersion', 'ok'],
+        additionalProperties: true,
+      },
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    },
     async execute(args = {}) {
       const dshVersion = String(args.dsh ?? defaults.dshVersion ?? '0.0.0-unknown')
       const root = String(args.profile ?? defaults.profilesRoot ?? '')
