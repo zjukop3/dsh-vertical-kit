@@ -86,6 +86,22 @@ test('入口：缺失报错，TypeScript 源码报错，.d.ts 不报', () => {
   } finally { for (const d of [missing, tsSource, typesOnly]) rmSync(d, { recursive: true, force: true }) }
 })
 
+// 平台门槛在启动期，不在安装期：装得上但起不来。这条的沉默方向同样重要 ——
+// 没有 platforms、或 platforms 含本机平台时，一个字都不该说。
+test('dsh.bundle.platforms 不含本机平台 → error；声明了本机平台或没声明则不报', () => {
+  const other = process.platform === 'darwin' ? 'linux' : 'darwin'
+  const mismatched = fixture({ ...base, dsh: { bundle: { patch: './cordis.patch.yml', platforms: [other] } } }, okFiles)
+  const matching = fixture({ ...base, dsh: { bundle: { patch: './cordis.patch.yml', platforms: [process.platform] } } }, okFiles)
+  const none = fixture(base, okFiles)
+  try {
+    const bad = inspectPlugin(mismatched, '0.3.0-rc.3')
+    assert.ok(bad.findings.some(f => f.rule === 'platform-mismatch'), JSON.stringify(bad.findings))
+    assert.equal(bad.ok, false)
+    assert.ok(!inspectPlugin(matching, '0.3.0-rc.3').findings.some(f => f.rule === 'platform-mismatch'))
+    assert.ok(!inspectPlugin(none, '0.3.0-rc.3').findings.some(f => f.rule === 'platform-mismatch'))
+  } finally { for (const d of [mismatched, matching, none]) rmSync(d, { recursive: true, force: true }) }
+})
+
 test('bin 的键不是包名 → warn（npx 会 404）', () => {
   const dir = fixture({ ...base, bin: { other: './bin/cli.js' } }, { ...okFiles, 'bin/cli.js': '#!/usr/bin/env node\n' })
   try {

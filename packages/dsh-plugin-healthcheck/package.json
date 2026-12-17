@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-healthcheck",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Updated DSH and a plugin stopped loading? `dsh plugin add` exits 1 and you can't tell which package is at fault? This reads the profile on this machine and names it: an engines.dsh range that excludes the running DSH, a missing dsh.bundle.patch or patch file (the usual reason `dsh plugin add` fails), a TypeScript entry Node refuses to strip (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING), a bin key that makes `npx` 404, and a dependency whose build script pnpm will not run (ERR_PNPM_IGNORED_BUILDS) — that last one blocks every later install in the same profile, not only its own; it prints the one allowBuilds line that fixes it. With --online it compares against the newest version that is actually installable today, because pnpm holds back releases younger than 24 hours. Offline by default, exit 0/1/2.",
   "type": "module",
   "main": "./src/index.js",

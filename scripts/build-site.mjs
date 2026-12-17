@@ -158,6 +158,7 @@ function healthPage() {
     ['ts-entry', 'error', '入口是 TypeScript 源码——rc.8 起 Node 拒绝对 node_modules 做类型剥离'],
     ['no-main', 'warn', '既没有 main 也没有 exports——DSH 找不到入口'],
     ['bin-name-mismatch', 'warn', 'bin 的键不是包名——`npx <包名>` 会 404'],
+    ['platform-mismatch', 'error', '`dsh.bundle.platforms` 不含本机平台——装配期抛错，装得上也起不来'],
     ['version-behind', 'warn', '落后于今天装得到的版本（`--online`），附升级命令'],
     ['version-immature', 'info', 'npm 上有新版，但还在 pnpm 的 24 小时冷却期里（`--online`）'],
     ['builds-blocked', 'warn', '依赖要跑安装脚本而 profile 没批——之后每一次 `dsh plugin add` 都会失败'],

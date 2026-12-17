@@ -46,6 +46,7 @@ echo $?   # 1
 | 能不能装：`dsh.bundle.patch` 声明、文件在、挂的是自己 | `bundle-missing` / `patch-missing` / `patch-name-mismatch` | error / warn |
 | 入口是否存在、是不是 TypeScript 源码（rc.8 起会被 Node 拒绝） | `entry-missing` / `ts-entry` | error |
 | `npx <包名>` 会不会 404 | `bin-name-mismatch` | warn |
+| 平台门槛：`dsh.bundle.platforms` 不含本机平台（装配期抛错，装得上也起不来） | `platform-mismatch` | error |
 | 落后于「今天装得到的版本」（`--online`） | `version-behind` | warn，附升级命令 |
 | npm 上有新版，但还在 pnpm 的 24 小时冷却期里（`--online`） | `version-immature` | info，只说「还等多久」 |
 | npm 上根本没有这个包——只能从 git 源装，构建一挂就没人能装（`--online`） | `not-published` | warn |

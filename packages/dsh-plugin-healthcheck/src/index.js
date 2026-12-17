@@ -32,6 +32,7 @@ export const RULES = [
   'ts-entry',
   'no-main',
   'bin-name-mismatch',
+  'platform-mismatch',
   'version-behind',
   'version-immature',
   'builds-blocked',
@@ -120,6 +121,18 @@ export function inspectPlugin(pkgDir, dshVersion) {
       else if (!names.includes(manifest.name) && !names.some(name => deps.has(name))) {
         add('warn', 'patch-name-mismatch', `${patch} 挂的是 ${names.slice(0, 3).join(' / ')}，既不是本包也不是它声明的依赖`)
       }
+    }
+  }
+
+  // 平台门槛：dsh.bundle.platforms 不含本机平台 → 装配时抛 UnsupportedBundlePlatformError。
+  // 这条在启动期而不是安装期，所以「装得上」不代表能起来；没有它，healthcheck 会对
+  // macOS 上装着 win32-only 的插件报「0 个会挂」——那是最糟的一种误报。
+  // 不判 wsl：声明了 wsl 的包在 Linux 上可能合法，这里只在明显不含本机平台时报。
+  const platforms = manifest.dsh?.bundle?.platforms
+  if (Array.isArray(platforms) && platforms.length > 0 && !platforms.includes('wsl')) {
+    const host = process.platform
+    if (!platforms.includes(host)) {
+      add('error', 'platform-mismatch', `dsh.bundle.platforms 是 ${platforms.join(' / ')}，这台机器是 ${host}——装配时抛 UnsupportedBundlePlatformError，插件起不来`)
     }
   }
 
