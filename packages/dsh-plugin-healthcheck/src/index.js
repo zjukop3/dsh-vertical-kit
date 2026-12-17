@@ -16,7 +16,7 @@
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { satisfies, valid, validRange } from 'semver'
+import { gte, satisfies, valid, validRange } from 'semver'
 
 /** 规则清单：checked.rules 由它推出，测试断言「跑出来的规则都在这里」。 */
 export const RULES = [
@@ -92,7 +92,12 @@ export function inspectPlugin(pkgDir, dshVersion) {
   } else if (!validRange(String(engines))) {
     add('warn', 'engines-unparsable', `engines.dsh 「${engines}」不是合法的 semver 范围`)
   } else if (valid(dshVersion) && !satisfies(dshVersion, String(engines), { includePrerelease: true })) {
-    add('error', 'engines-mismatch', `engines.dsh 是 ${engines}，装着的 DSH 是 ${dshVersion}——这个插件在声明上就不支持当前版本，升级/运行都可能挂`)
+    // 0.3.0 起这不是「可能挂」而是「装不上」：安装期直接拒绝并 exit 1。
+    // 对 0.2.x 目标仍然只是警告，所以按目标版本分两种说法。
+    const hardRefusal = valid(dshVersion) && gte(dshVersion, '0.3.0-0')
+    add('error', 'engines-mismatch', hardRefusal
+      ? `engines.dsh 是 ${engines}，不含 ${dshVersion}——0.3.0 起这在安装期直接拒绝（\`dsh plugin add\` exit 1, "installation rejected"），不是警告：这个插件装不上`
+      : `engines.dsh 是 ${engines}，装着的 DSH 是 ${dshVersion}——这个插件在声明上就不支持当前版本，升级/运行都可能挂`)
   }
 
   // 装不装得上：bundle.patch 声明 + 文件在 + patch 挂的是自己（或自己声明的依赖）

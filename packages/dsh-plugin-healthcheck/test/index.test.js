@@ -35,6 +35,20 @@ test('一个健康的插件没有任何发现', () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+// 同一条规则，两种说法：0.3.0 起是安装期硬拒绝（exit 1），0.2.x 只是「可能挂」。
+// 分不清这两种，用户会以为升级后还能试试。
+test('engines-mismatch 的文案随目标版本变：0.3.0 起说「装不上」，0.2.x 说「可能挂」', () => {
+  // 同一份 range，在两种目标版本下都不满足，但说法要不同。
+  const dir = fixture({ ...base, engines: { dsh: '>=0.1.0-rc.1 <0.2.0' } }, okFiles)
+  try {
+    const on03 = inspectPlugin(dir, '0.3.0-rc.3').findings.find(f => f.rule === 'engines-mismatch')
+    assert.match(on03.message, /安装期直接拒绝/)
+    const on02 = inspectPlugin(dir, '0.2.2-rc.5').findings.find(f => f.rule === 'engines-mismatch')
+    assert.match(on02.message, /升级/)
+    assert.ok(!/安装期直接拒绝/.test(on02.message))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('engines 缺失/不满足/写坏，三种都被区分开', () => {
   const missing = fixture({ ...base, engines: {} }, okFiles)
   const mismatch = fixture({ ...base, engines: { dsh: '>=0.1.2-rc.1 <0.2.0' } }, okFiles)
