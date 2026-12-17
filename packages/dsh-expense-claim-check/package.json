@@ -1,6 +1,6 @@
 {
   "name": "dsh-expense-claim-check",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Expense-claim hygiene: who is claiming, the period, the line items and whether they add up to the stated total, duplicate invoice numbers, what each expense was for, and who approved it.",
   "type": "module",
   "main": "./src/index.js",
@@ -21,7 +21,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 || >=0.3.0-0 <0.4.0-0"
   },
   "files": [
     "src",

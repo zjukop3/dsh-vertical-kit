@@ -1,6 +1,6 @@
 {
   "name": "dsh-adr-check",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Architecture decision record hygiene: a status, the context that forced a choice, the decision itself, consequences that include the cost, and the alternatives that lost.",
   "type": "module",
   "main": "./src/index.js",
@@ -21,7 +21,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 || >=0.3.0-0 <0.4.0-0"
   },
   "files": [
     "src",

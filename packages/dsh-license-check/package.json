@@ -1,6 +1,6 @@
 {
   "name": "dsh-license-check",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "LICENSE hygiene: a recognized license body, a title that agrees with it, a copyright line with a holder and a plausible year, and no leftover template placeholders.",
   "type": "module",
   "main": "./src/index.js",
@@ -21,7 +21,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 || >=0.3.0-0 <0.4.0-0"
   },
   "files": [
     "src",

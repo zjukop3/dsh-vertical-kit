@@ -1,6 +1,6 @@
 {
   "name": "dsh-security-advisory-check",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Security-advisory hygiene from markdown: an identifier (CVE/GHSA), a stated severity, the affected version range, the fixed version, and the way out for people who cannot upgrade today.",
   "type": "module",
   "main": "./src/index.js",
@@ -21,7 +21,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 || >=0.3.0-0 <0.4.0-0"
   },
   "files": [
     "src",

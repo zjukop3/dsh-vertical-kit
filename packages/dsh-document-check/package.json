@@ -1,6 +1,6 @@
 {
   "name": "dsh-document-check",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "One agent tool, 31 document checks: the model verifies a document it produced against a genre's structural rules before delivering it, and gets findings with rule ids and line numbers.",
   "type": "module",
   "main": "./src/index.js",
@@ -20,7 +20,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 || >=0.3.0-0 <0.4.0-0"
   },
   "files": [
     "src",

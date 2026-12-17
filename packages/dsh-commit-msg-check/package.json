@@ -1,6 +1,6 @@
 {
   "name": "dsh-commit-msg-check",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Commit-message hygiene from a single message: a type prefix from a known set, a subject that fits a git log line, no trailing period, a blank line before the body, and breaking changes announced in a trailer.",
   "type": "module",
   "main": "./src/index.js",
@@ -21,7 +21,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "dsh": ">=0.2.2-rc.1 || >=0.3.0-0 <0.4.0-0"
   },
   "files": [
     "src",
